@@ -1,5 +1,4 @@
 // Generates ~/.claude/settings.json from claude/roles + claude/stacks (+ the private overlay).
-// Port of generate_settings in claudeconfig.sh. buildSettings is pure; the loader and main do the I/O.
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -36,8 +35,7 @@ export interface Env {
   darwin: { userTempDir: string; userCacheDir: string } | null;
 }
 
-// What each kind of source is allowed to contribute. The bash version spelled this out as
-// four hand-written merge blocks, which is how stacks ended up unable to set env or hooks.
+// What each kind of source may contribute. Stacks cannot set settings keys such as env or hooks.
 const CONTRIBUTES: Record<
   SourceKind,
   {
@@ -103,7 +101,7 @@ function jsonEqual(a: Json | undefined, b: Json | undefined): boolean {
   return a === b;
 }
 
-// jq's `*`: objects merge recursively, anything else (arrays, null) is replaced.
+// Objects merge recursively; anything else (arrays, null) is replaced.
 export function deepMerge(left: JsonObject, right: JsonObject): JsonObject {
   const out: JsonObject = { ...left };
   for (const [key, value] of Object.entries(right)) {
@@ -128,8 +126,7 @@ const sortedUnique = (xs: string[]): string[] =>
   [...new Set(xs)].sort(codePointCompare);
 const uniqueKeepFirst = (xs: string[]): string[] => [...new Set(xs)];
 
-// Sandbox keys that merge like settings. network.allowedDomains and filesystem.allowWrite are
-// arrays that concat; the rest of `filesystem` was never read, so it is dropped here too.
+// Sandbox keys that merge like settings. allowedDomains and allowWrite concat separately; other `filesystem` keys are dropped.
 function sandboxScalars(sandbox: JsonObject): JsonObject {
   const { network, filesystem: _filesystem, ...rest } = sandbox;
   const out: JsonObject = { ...rest };

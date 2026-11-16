@@ -176,7 +176,7 @@ setup_sandbox_dirs() {
 setup_sandbox_dirs
 
 # Merge claude/roles + claude/stacks (+ the private overlay) into ~/.claude/settings.json.
-# Runs from $DIR so mise picks the repo's pinned node, which strips TypeScript types natively.
+# Run from $DIR so mise picks the repo's pinned node.
 generate_settings() {
   (cd "$DIR" && node claude/generate-settings.mts)
 }
