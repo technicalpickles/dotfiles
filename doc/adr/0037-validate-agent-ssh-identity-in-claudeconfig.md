@@ -4,7 +4,7 @@ Date: 2026-06-15
 
 ## Status
 
-Accepted
+Superseded by [ADR 0071](0071-make-agent-ssh-validation-opt-in.md)
 
 Builds on [ADR 0031](0031-role-scoped-agent-git-identity.md) (role-scoped agent
 git identity) and [ADR 0036](0036-fail-loud-role-resolution.md) (fail-loud role

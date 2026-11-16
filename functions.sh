@@ -22,6 +22,24 @@ command_available() {
   which "$1" > /dev/null 2>&1
 }
 
+# mise shims add ~120ms to every jq/python3 call. Define functions that call the first non-shim
+# binary on PATH instead; a name with no real binary keeps its shim.
+use_real_binaries() {
+  local name dir real
+  for name in "$@"; do
+    real=""
+    while IFS= read -r dir; do
+      case "$dir" in */mise/shims | */mise/shims/*) continue ;; esac
+      if [ -x "$dir/$name" ]; then
+        real="$dir/$name"
+        break
+      fi
+    done <<< "${PATH//:/$'\n'}"
+    [ -n "$real" ] || continue
+    eval "$name() { $(printf '%q' "$real") \"\$@\"; }"
+  done
+}
+
 fzf_available() {
   command_available fzf
 }

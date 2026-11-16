@@ -13,6 +13,8 @@ if ! command_available jq; then
   exit 1
 fi
 
+use_real_binaries jq python3
+
 ROLE="${DOTPICKLES_ROLE:-home}"
 
 configure_marketplaces() {

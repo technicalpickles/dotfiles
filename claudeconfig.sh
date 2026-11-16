@@ -15,30 +15,32 @@ if ! command_available jq; then
   exit 1
 fi
 
+use_real_binaries jq python3
+
 # Node strips TypeScript types natively from 22.18, which claude/generate-settings.mts relies on.
 if ! command_available node || ! node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)'; then
   echo "Error: node >= 22.18 required to generate settings.json. Install with: mise install node"
   exit 1
 fi
 
-# Args. SKIP_SSH_CHECK (flag or env) skips only the final agent SSH key
-# validation, leaving config apply intact -- for offline runs and fresh setup,
-# where the key isn't registered/SSO-authorized on GitHub yet.
-SKIP_SSH_CHECK="${SKIP_SSH_CHECK:-}"
+# Args. CHECK_SSH (flag or env) adds the agent SSH key validation after apply. It is opt-in
+# because it makes live GitHub/SSH/SSO calls (~15s) and fails on a fresh machine whose key
+# isn't registered or SSO-authorized yet.
+CHECK_SSH="${CHECK_SSH:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --skip-ssh-check)
-      SKIP_SSH_CHECK=1
+    --check-ssh)
+      CHECK_SSH=1
       shift
       ;;
     -h | --help)
-      echo "Usage: claudeconfig.sh [--skip-ssh-check]"
+      echo "Usage: claudeconfig.sh [--check-ssh]"
       echo
       echo "Applies Claude config for \$DOTPICKLES_ROLE (settings.json, marketplaces,"
-      echo "symlinks), then validates the active role's agent SSH key (fail-loud)."
+      echo "symlinks, MCP servers)."
       echo
-      echo "  --skip-ssh-check  apply config but skip agent SSH key validation"
-      echo "                    (also: SKIP_SSH_CHECK=1). Use offline or mid-setup."
+      echo "  --check-ssh  also validate the role's agent SSH key (fail-loud, live network"
+      echo "               checks, ~15s). Also: CHECK_SSH=1."
       exit 0
       ;;
     *)
@@ -257,7 +259,8 @@ configure_mcp_servers() {
     transport=$(echo "$servers_json" | jq -r --arg n "$name" '.[$n].transport // "http"')
     url=$(echo "$servers_json" | jq -r --arg n "$name" '.[$n].url // ""')
 
-    if claude mcp get "$name" > /dev/null 2>&1; then
+    # `claude mcp get` connects to the server to report health (~30s each), so read ~/.claude.json instead.
+    if jq -e --arg n "$name" '.mcpServers[$n] != null' "$HOME/.claude.json" > /dev/null 2>&1; then
       # Compare the user-scope entry's endpoint (url, or command + args) to the
       # manifest and re-register on drift, so a moved port doesn't leave a dead
       # URL behind. Headers are not compared: they hold resolved secrets.
@@ -352,17 +355,17 @@ configure_mcp_servers
 # half-written. Delegates to bin/check-agent-ssh-key, which validates local key
 # files, Keychain, GitHub registration, live SSH auth, and (work role) per-org
 # SAML SSO. The agent email is read from the role's gitconfig include so there's
-# one source of truth. Skipped when the role has no agent identity, or when
-# --skip-ssh-check / SKIP_SSH_CHECK=1 is set.
+# one source of truth. Runs only with --check-ssh, and is a no-op for a role
+# with no agent identity.
 validate_agent_ssh_key() {
-  echo "Validating agent SSH key..."
+  local agent_include="$DIR/home/.gitconfig.d/claude-agent-$ROLE"
 
-  if [ -n "$SKIP_SSH_CHECK" ]; then
-    echo "  ⏭  skipped (--skip-ssh-check)"
+  if [ -z "$CHECK_SSH" ]; then
+    [ -f "$agent_include" ] && echo "ℹ Agent SSH key not checked. Run ./claudeconfig.sh --check-ssh to validate it."
     return 0
   fi
 
-  local agent_include="$DIR/home/.gitconfig.d/claude-agent-$ROLE"
+  echo "Validating agent SSH key..."
   if [ ! -f "$agent_include" ]; then
     echo "  ⏭  role '$ROLE' has no agent identity ($agent_include); nothing to validate"
     return 0
@@ -390,7 +393,7 @@ validate_agent_ssh_key() {
   if ! "$DIR/bin/check-agent-ssh-key" "${check_args[@]}"; then
     echo >&2
     echo "✗ Agent SSH key validation failed (see above)." >&2
-    echo "  Fix the reported issue, or re-run with --skip-ssh-check to apply without validating." >&2
+    echo "  Fix the reported issue and re-run ./claudeconfig.sh --check-ssh." >&2
     exit 1
   fi
 }

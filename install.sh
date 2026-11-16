@@ -122,18 +122,18 @@ fi
 # Runs after gitconfig.sh/sshconfig.sh (agent git identity fragments and the
 # 1Password SSH agent allowlist need to already be in place) and after the
 # macOS keychain ssh-add above (so a live SSH key check has keys to find).
-# Guarded because claudeconfig.sh hard-exits without claude/jq, and this repo
-# installs on machines that have neither (e.g. a fresh coi-host VM before
-# Claude Code is installed). SKIP_SSH_CHECK is read directly from the
-# environment by claudeconfig.sh, so SKIP_SSH_CHECK=1 ./install.sh reaches it
-# without any extra plumbing here.
-if command_available claude && command_available jq; then
+# Guarded because claudeconfig.sh hard-exits without claude/jq/node, and this repo
+# installs on machines that have none of them (e.g. a fresh coi-host VM before
+# Claude Code is installed). CHECK_SSH=1 ./install.sh reaches claudeconfig.sh's
+# agent SSH key check through the environment.
+if command_available claude && command_available jq && command_available node; then
   echo "🤖 configuring Claude Code"
   ./claudeconfig.sh
 else
   missing=()
   command_available claude || missing+=(claude)
   command_available jq || missing+=(jq)
+  command_available node || missing+=(node)
   echo "⏭  skipping claudeconfig.sh (missing: ${missing[*]})"
   echo "   run later with: DOTPICKLES_ROLE=$DOTPICKLES_ROLE ./claudeconfig.sh"
 fi
