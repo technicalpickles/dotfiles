@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Golden test: bash generate_settings in claudeconfig.sh vs claude/generate-settings.mts, per role.
+# Fails on semantic difference (jq -S); key-order-only differences are reported, not failed.
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+[ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:$PATH"
+
+extract_fn() {
+  awk -v name="$1" '$0 ~ "^" name "\\(\\) \\{" { p = 1 } p { print } p && /^}/ { exit }' "$DIR/claudeconfig.sh"
+}
+OLD_FUNCS="$(
+  extract_fn merge_auto_mode
+  extract_fn generate_settings
+)"
+
+SEED='{"enabledPlugins":{"a@b":true,"c@d":false},"extraKnownMarketplaces":{"m":{"source":{"source":"github","repo":"o/r"}}},"model":"stale"}'
+
+run_old() { # role home xdg
+  (
+    export HOME="$2" XDG_CONFIG_HOME="$3" DOTPICKLES_ROLE="$1"
+    ROLE="$1"
+    source "$DIR/functions.sh"
+    eval "$OLD_FUNCS"
+    generate_settings > /dev/null 2> "$2/stderr"
+  )
+}
+
+run_new() { # role home xdg
+  (
+    export HOME="$2" XDG_CONFIG_HOME="$3" DOTPICKLES_ROLE="$1"
+    node "$DIR/claude/generate-settings.mts" > /dev/null 2> "$2/stderr"
+  )
+}
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+roles=("$@")
+if [ ${#roles[@]} -eq 0 ]; then
+  roles=(base)
+  for f in "$DIR"/claude/roles/*.jsonc; do
+    name="$(basename "$f" .jsonc)"
+    [ "$name" = base ] || roles+=("$name")
+  done
+fi
+
+failures=0
+reorders=0
+for role in "${roles[@]}"; do
+  for variant in plain overlay; do
+    label="$role/$variant"
+    case_dir="$work/$role-$variant"
+    h="$case_dir/home"
+    x="$case_dir/xdg"
+    for impl in old new; do
+      rm -rf "$h" "$x"
+      mkdir -p "$h/.claude" "$x/dotpickles/roles"
+      if [ "$variant" = overlay ]; then
+        cp "$DIR/claude/test/overlay.fixture.jsonc" "$x/dotpickles/roles/$role.jsonc"
+        echo "$SEED" > "$h/.claude/settings.json"
+      fi
+      "run_$impl" "$role" "$h" "$x" || echo "  ($impl exited non-zero for $label; see stderr)"
+      cp "$h/.claude/settings.json" "$case_dir/$impl.json"
+      cp "$h/stderr" "$case_dir/$impl.stderr"
+    done
+    if ! diff <(jq -S . "$case_dir/old.json") <(jq -S . "$case_dir/new.json") > "$work/diff"; then
+      echo "FAIL $label"
+      head -40 "$work/diff"
+      failures=$((failures + 1))
+    elif ! cmp -s "$case_dir/old.json" "$case_dir/new.json"; then
+      echo "ok   $label (key order differs)"
+      reorders=$((reorders + 1))
+    else
+      echo "ok   $label (byte-identical)"
+    fi
+    if ! diff "$case_dir/old.stderr" "$case_dir/new.stderr" > /dev/null; then
+      echo "     note: stderr differs for $label"
+      diff "$case_dir/old.stderr" "$case_dir/new.stderr" | head -10
+    fi
+  done
+done
+
+echo
+echo "$failures failing, $reorders with key-order-only differences"
+[ "$failures" -eq 0 ]

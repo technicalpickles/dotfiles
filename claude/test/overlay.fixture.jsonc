@@ -1,0 +1,58 @@
+// Synthetic overlay for bin/test-generate-settings; exercises every overlay channel, no real org details.
+{
+  "model": "overlay-model",
+  "env": { "OVERLAY_HOME_REF": "~/overlay", "OVERLAY_PLAIN": "x" },
+  "requiresPrivateOverlay": true,
+  "mcpServers": {
+    "overlay-server": {
+      "transport": "http",
+      "url": "https://mcp.example.test/mcp",
+    },
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "overlay",
+        "hooks": [{ "type": "command", "command": "echo overlay-start" }],
+      },
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "echo overlay-stop" }] },
+    ],
+  },
+  "permissions": {
+    "defaultMode": "plan",
+    "allow": ["Bash(overlay:*)", "Read(~/Vaults/x/**/*.md)"],
+    "ask": ["Bash(overlay-ask:*)"],
+    "deny": ["Bash(overlay-deny:*)"],
+  },
+  "sandbox": {
+    "enabled": true,
+    "network": {
+      "allowMachLookup": ["overlay.xpc"],
+      "allowedDomains": ["overlay.example.test", "b.example.test:8443"],
+    },
+    "filesystem": {
+      "denyWrite": ["/ignored"],
+      "allowWrite": [
+        "/tmp/overlay",
+        "/var/overlay",
+        "~/overlay-dir",
+        "/etc/overlay",
+      ],
+    },
+  },
+  "autoMode": {
+    "allow": ["$defaults", "overlay allow rule"],
+    "soft_deny": ["overlay soft deny"],
+    "hard_deny": ["overlay hard deny"],
+    "environment": [
+      "### Org-wide",
+      "**Organization**: Overlay Co",
+      "**Source control**: overlay-org",
+      "### User-specific",
+      "routine under overlay/",
+      "**Trusted repos**: overlay/a",
+    ],
+  },
+}

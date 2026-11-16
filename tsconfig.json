@@ -15,5 +15,9 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["home/.finicky.ts", "home/finicky.d.ts"]
+  "include": [
+    "home/.finicky.ts",
+    "home/finicky.d.ts",
+    "claude/generate-settings.mts"
+  ]
 }
