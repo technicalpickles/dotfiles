@@ -118,7 +118,7 @@ All keys are optional. A stack can have only `permissions`, only `sandbox`, or b
 
 ## How Merging Works
 
-When you run `./claudeconfig.sh`:
+When you run `./claudeconfig.sh`, it runs `claude/generate-settings.mts` (node >= 22.18, which strips the types natively). The table of what each source kind can contribute is `CONTRIBUTES` at the top of that file:
 
 1. **Base role** (`roles/base.jsonc`): settings, permissions, sandbox, and `autoMode` extracted
 2. **Active role** (`roles/$ROLE.jsonc`): settings deep-merged on top of base. Permissions, sandbox and `autoMode` arrays concatenated (not deep-merged, which would replace arrays)

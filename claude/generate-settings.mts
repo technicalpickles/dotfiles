@@ -79,7 +79,11 @@ const ALWAYS_NOT_SETTINGS = [
   'autoMode',
   'requiresPrivateOverlay',
 ];
-const LOCAL_ONLY_KEYS = ['enabledPlugins', 'extraKnownMarketplaces'];
+const LOCAL_ONLY_KEYS = [
+  'enabledPlugins',
+  'extraKnownMarketplaces',
+  'pluginConfigs',
+];
 const AUTO_LISTS = ['allow', 'soft_deny', 'hard_deny'] as const;
 const HOST_PATTERN = /^[A-Za-z0-9*][A-Za-z0-9._-]*(:[0-9]+)?$/;
 
@@ -425,6 +429,7 @@ function main(): void {
     console.log(`  + Merged ${name} stack`);
   }
 
+  // The overlay lives outside this public repo so it can name internal hosts and orgs (ADR 0056); it applies last.
   if (existsSync(overlayFile)) {
     sources.push({ kind: 'overlay', name: role, json: readJsonc(overlayFile) });
     console.log(`  + Loaded private overlay (${overlayFile})`);

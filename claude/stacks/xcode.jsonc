@@ -32,7 +32,7 @@
     // source: dotfiles-b6gd investigation. DARWIN_USER_TEMP_DIR (/T) and
     // DARWIN_USER_CACHE_DIR (/C) are injected separately by claudeconfig.sh
     // (per-user/per-machine paths, can't be static entries here) -- see the
-    // Darwin block in generate_settings().
+    // Darwin block in claude/generate-settings.mts.
     "filesystem": {
       "allowWrite": [
         "~/Library/Developer/Xcode",

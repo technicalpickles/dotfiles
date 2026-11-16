@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Golden test: bash generate_settings in claudeconfig.sh vs claude/generate-settings.mts, per role.
+# Golden test: the last bash generate_settings (LEGACY_REV) vs generate_settings as wired in claudeconfig.sh.
 # Fails on semantic difference (jq -S); key-order-only differences are reported, not failed.
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LEGACY_REV=bb7702b
 
 [ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:$PATH"
 
-extract_fn() {
-  awk -v name="$1" '$0 ~ "^" name "\\(\\) \\{" { p = 1 } p { print } p && /^}/ { exit }' "$DIR/claudeconfig.sh"
+extract_fn() { # name; reads a claudeconfig.sh on stdin
+  awk -v name="$1" '$0 ~ "^" name "\\(\\) \\{" { p = 1 } p { print } p && /^}/ { exit }'
 }
+legacy="$(git -C "$DIR" show "$LEGACY_REV:claudeconfig.sh")"
 OLD_FUNCS="$(
-  extract_fn merge_auto_mode
-  extract_fn generate_settings
+  extract_fn merge_auto_mode <<< "$legacy"
+  extract_fn generate_settings <<< "$legacy"
 )"
+NEW_FUNCS="$(extract_fn generate_settings < "$DIR/claudeconfig.sh")"
 
-SEED='{"enabledPlugins":{"a@b":true,"c@d":false},"extraKnownMarketplaces":{"m":{"source":{"source":"github","repo":"o/r"}}},"model":"stale"}'
+SEED='{"enabledPlugins":{"a@b":true,"c@d":false},"extraKnownMarketplaces":{"m":{"source":{"source":"github","repo":"o/r"}}},"pluginConfigs":{"p@m":{"option":"value"}},"model":"stale"}'
 
 run_old() { # role home xdg
   (
@@ -28,7 +31,10 @@ run_old() { # role home xdg
 run_new() { # role home xdg
   (
     export HOME="$2" XDG_CONFIG_HOME="$3" DOTPICKLES_ROLE="$1"
-    node "$DIR/claude/generate-settings.mts" > /dev/null 2> "$2/stderr"
+    ROLE="$1"
+    source "$DIR/functions.sh"
+    eval "$NEW_FUNCS"
+    generate_settings > /dev/null 2> "$2/stderr"
   )
 }
 
