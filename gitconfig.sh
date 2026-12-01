@@ -205,3 +205,14 @@ if command_available gh; then
     git config --file ~/.gitconfig.local --add "credential.$remote.helper" "!$gh_path auth git-credential"
   done
 fi
+
+if [ "$DOTPICKLES_ROLE" = work-coder ]; then
+  # After the gh block on purpose: its github.com reset would clear this one.
+  # The Coder App token can't reach personal repos, so technicalpickles/* asks
+  # bin/git-credential-personal-github (the encrypted PAT) instead. Every other
+  # github.com URL keeps the gh helper above.
+  echo "  → personal PAT helper for github.com/technicalpickles"
+  personal=https://github.com/technicalpickles
+  git config --file ~/.gitconfig.local --replace-all "credential.$personal.helper" ""
+  git config --file ~/.gitconfig.local --add "credential.$personal.helper" "!$HOME/.pickles/bin/git-credential-personal-github"
+fi

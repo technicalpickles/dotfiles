@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Copy the personal-repo GitHub PAT onto a Coder workspace, where
-# with-personal-github reads it. Takes the token on stdin so it never lands
-# in argv or shell history.
+# Send the personal-repo GitHub PAT to a Coder workspace, where
+# personal-github-token encrypts and stores it. Takes the token on stdin so it
+# never lands in argv or shell history. Rotation is the same command.
 #
 # Usage: <command that prints the PAT> | coder-send-personal-github-pat <workspace>
 set -euo pipefail
@@ -13,5 +13,5 @@ if [[ -t 0 ]]; then
   exit 1
 fi
 
-coder ssh "$workspace" -- 'umask 077 && mkdir -p ~/.config/gh && chmod 700 ~/.config/gh && cat > ~/.config/gh/personal-pat'
-echo "sent to $workspace:~/.config/gh/personal-pat"
+# shellcheck disable=SC2088 # expands on the workspace
+coder ssh "$workspace" -- '~/.pickles/bin/personal-github-token store'

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+#
+# The personal-repo GitHub PAT (technicalpickles/*), age-encrypted at rest via
+# fnox, so a grep or index over $HOME finds ciphertext, not a github_pat_.
+# The identity file sits beside it, so this guards against stray reads, not a
+# process that goes looking.
+#
+#   personal-github-token          print the token (credential helper, gh wrapper)
+#   personal-github-token store    read a token on stdin, encrypt and save it
+#   personal-github-token exists   exit 0 when a token is stored
+set -euo pipefail
+
+dir="$HOME/.config/fnox"
+config="$dir/personal-github.toml"
+identity="$dir/personal-github.key"
+
+case "${1:-get}" in
+  get)
+    exec mise exec -- fnox -c "$config" get GH_TOKEN
+    ;;
+  exists)
+    [[ -r $config ]]
+    ;;
+  store)
+    umask 077
+    mkdir -p "$dir"
+    chmod 700 "$dir"
+    if [[ ! -r $identity ]]; then
+      mise exec age@1.3.2 -- age-keygen -o "$identity" 2>/dev/null
+    fi
+    recipient=$(mise exec age@1.3.2 -- age-keygen -y "$identity")
+    cat >"$config" <<TOML
+default_provider = "personal"
+
+[providers.personal]
+type = "age"
+recipients = ["$recipient"]
+key_file = "$identity"
+TOML
+    mise exec -- fnox -c "$config" set GH_TOKEN >/dev/null
+    echo "stored (encrypted) in $config"
+    ;;
+  *)
+    echo "usage: personal-github-token [get|store|exists]" >&2
+    exit 2
+    ;;
+esac
