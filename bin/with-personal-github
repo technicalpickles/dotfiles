@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# Run a command with GH_TOKEN set to the personal-repo PAT, so `git push` and
+# `gh` reach technicalpickles/* instead of the Coder App token (Gusto orgs only).
+#
+# git picks it up too: ~/.gitconfig.local's helper is `gh auth git-credential`,
+# and the Coder gh wrapper only fetches its own token when GH_TOKEN is unset.
+#
+# The token gets here from the Mac via coder-send-personal-github-pat.
+#
+# Usage: with-personal-github git push
+#        with-personal-github gh pr create --head my-branch
+set -euo pipefail
+
+token_file="$HOME/.config/gh/personal-pat"
+if [[ ! -r $token_file ]]; then
+  echo "with-personal-github: no token at $token_file" >&2
+  echo "  from the Mac: <print PAT> | coder-send-personal-github-pat <workspace>" >&2
+  exit 1
+fi
+
+GH_TOKEN=$(<"$token_file")
+export GH_TOKEN
+exec "$@"
