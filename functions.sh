@@ -22,6 +22,16 @@ command_available() {
   which "$1" > /dev/null 2>&1
 }
 
+# True when the system gitconfig sets a credential helper scoped to this URL,
+# like a Coder workspace's `[credential "https://github.com"] helper = coder`
+# in /etc/gitconfig. The platform owns that host's credentials then, so
+# gitconfig.sh leaves it alone instead of resetting it to gh. Unscoped system
+# helpers don't count: Homebrew's bare `credential.helper = osxkeychain` is
+# the one the reset exists to get rid of.
+system_owns_credentials_for() {
+  git config --system --get-all "credential.$1.helper" 2> /dev/null | grep -q .
+}
+
 fzf_available() {
   command_available fzf
 }
