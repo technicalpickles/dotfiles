@@ -26,11 +26,11 @@ mkdir -p "$HOME/.config/fnox" "$TEST_DIR/bin" "$TEST_DIR/realgh" "$TEST_DIR/repo
 for f in gh git-credential-personal-github personal-github-token; do
   cp "$DIR/bin/$f" "$TEST_DIR/bin/$f"
 done
-printf '#!/usr/bin/env bash\necho PAT\n' >"$TEST_DIR/bin/mise"
+printf '#!/usr/bin/env bash\necho PAT\n' > "$TEST_DIR/bin/mise"
 # shellcheck disable=SC2016 # stubs: expand when they run, not here
-printf '#!/usr/bin/env bash\necho "${GH_TOKEN:-coder}"\n' >"$TEST_DIR/realgh/gh"
+printf '#!/usr/bin/env bash\necho "${GH_TOKEN:-coder}"\n' > "$TEST_DIR/realgh/gh"
 # shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\n[[ $1 == get ]] && echo password=coder\n' >"$TEST_DIR/bin/coder-helper"
+printf '#!/usr/bin/env bash\n[[ $1 == get ]] && echo password=coder\n' > "$TEST_DIR/bin/coder-helper"
 chmod +x "$TEST_DIR"/bin/* "$TEST_DIR/realgh/gh"
 export PATH="$TEST_DIR/bin:$TEST_DIR/realgh:$PATH"
 
@@ -73,9 +73,9 @@ gh_case() {
 # git_case WANT DIR OWNER/REPO
 git_case() {
   local got
-  got=$(cd "$TEST_DIR/repos/$2" &&
-    printf 'protocol=https\nhost=github.com\npath=%s.git\n\n' "$3" |
-    git credential fill 2>&1 | sed -n 's/^password=//p')
+  got=$(cd "$TEST_DIR/repos/$2" \
+    && printf 'protocol=https\nhost=github.com\npath=%s.git\n\n' "$3" \
+    | git credential fill 2>&1 | sed -n 's/^password=//p')
   check "$1" "$got" "[$2] git credential for $3"
 }
 

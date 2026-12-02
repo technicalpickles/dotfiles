@@ -28,7 +28,7 @@ case "${1:-get}" in
     ;;
   wants)
     [[ -r $config ]] || exit 1
-    case $(git config --get pickles.githubToken 2>/dev/null) in
+    case $(git config --get pickles.githubToken 2> /dev/null) in
       personal) exit 0 ;;
       coder) exit 1 ;;
     esac
@@ -40,10 +40,10 @@ case "${1:-get}" in
     mkdir -p "$dir"
     chmod 700 "$dir"
     if [[ ! -r $identity ]]; then
-      mise exec age@1.3.2 -- age-keygen -o "$identity" 2>/dev/null
+      mise exec age@1.3.2 -- age-keygen -o "$identity" 2> /dev/null
     fi
     recipient=$(mise exec age@1.3.2 -- age-keygen -y "$identity")
-    cat >"$config" <<TOML
+    cat > "$config" << TOML
 default_provider = "personal"
 
 [providers.personal]
@@ -51,7 +51,7 @@ type = "age"
 recipients = ["$recipient"]
 key_file = "$identity"
 TOML
-    mise -C "$HOME" exec -- fnox -c "$config" set GH_TOKEN >/dev/null
+    mise -C "$HOME" exec -- fnox -c "$config" set GH_TOKEN > /dev/null
     echo "stored (encrypted) in $config"
     ;;
   *)

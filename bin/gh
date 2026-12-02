@@ -13,7 +13,10 @@ while IFS= read -r candidate; do
   next=$candidate
   break
 done < <(type -ap gh)
-[[ -n $next ]] || { echo "gh: no gh found on PATH" >&2; exit 127; }
+[[ -n $next ]] || {
+  echo "gh: no gh found on PATH" >&2
+  exit 127
+}
 
 # owner/name, HOST/owner/name or a URL -> owner
 owner_of() {
@@ -48,7 +51,7 @@ target_owner() {
   if [[ ${1-} == repo && ${3-} == */* && ${3-} != -* ]]; then
     owner_of "$3" && return
   fi
-  url=$(git remote get-url origin 2>/dev/null) || return 0
+  url=$(git remote get-url origin 2> /dev/null) || return 0
   [[ ! $url =~ github\.com[:/]([^/]+)/ ]] || echo "${BASH_REMATCH[1]}"
 }
 
