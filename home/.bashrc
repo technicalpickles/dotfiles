@@ -14,10 +14,6 @@ if [[ -z "$DOTPICKLES_ROLE" ]]; then
   fi
 fi
 
-# Keep pickleton's mise.toml pins out of the repos tracked under it. Why, and
-# where else this is set: home/.zshenv.
-export MISE_CEILING_PATHS="~/pickleton/repos:~/workspace/pickleton/repos"
-
 # Enable the subsequent settings only in interactive sessions
 case $- in
   *i*) ;;

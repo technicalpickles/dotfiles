@@ -48,3 +48,19 @@ for tool_file in "$DIR"/config/mise/home/*.toml; do
     rm "$link_path"
   fi
 done
+
+# Work roles host pickleton, so they get its mise ceiling (see
+# config/mise/work/miserc.toml). Linked, gitignored; dropped on other roles.
+miserc_link="$DIR/config/mise/miserc.toml"
+case "${DOTPICKLES_ROLE:-home}" in
+  work | work-coder)
+    echo "📦 linking work-role miserc.toml"
+    ln -sfn work/miserc.toml "$miserc_link"
+    ;;
+  *)
+    if [ -L "$miserc_link" ]; then
+      echo "📦 removing work-only miserc.toml link"
+      rm "$miserc_link"
+    fi
+    ;;
+esac

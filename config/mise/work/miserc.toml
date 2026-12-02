@@ -1,0 +1,10 @@
+# Linked to config/mise/miserc.toml (~/.config/mise/miserc.toml) on the work
+# roles by miseconfig.sh. mise reads miserc.toml before config discovery, which
+# is the only file `ceiling_paths` works from (in config.toml or conf.d/ it is
+# rejected or ignored).
+#
+# Stops mise's walk up from a repo tracked under pickleton at pickleton's
+# repos/ dir, so the repo doesn't inherit pickleton's own mise.toml pins. The
+# pt root itself still gets its config. One entry per pt root location (Mac,
+# Coder); an entry that doesn't exist on this machine never matches.
+ceiling_paths = ["~/pickleton/repos", "~/workspace/pickleton/repos"]
