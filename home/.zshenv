@@ -26,6 +26,14 @@ else
   export DOTPICKLES_ROLE=home
 fi
 
+# Stop mise's config walk at pickleton's repos/ dir, so a repo tracked under
+# pickleton doesn't inherit pickleton's own mise.toml pins. mise expands the
+# `~`; the list covers the Mac and Coder pt roots. It has to be an env var:
+# `ceiling_paths` in a config file is read too late to stop discovery.
+# Mirrored in home/.bashrc, config/fish/conf.d/pickletown.fish and
+# claude/roles/base.jsonc.
+export MISE_CEILING_PATHS="~/pickleton/repos:~/workspace/pickleton/repos"
+
 # Load local environment customizations if present
 if [[ -f "$HOME/.local/bin/env" ]]; then
   source "$HOME/.local/bin/env"
