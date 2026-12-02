@@ -25,11 +25,19 @@ owner_of() {
   echo "${spec%%/*}"
 }
 
+# owner of a github.com remote, by name; fails when there's no such remote
+remote_owner() {
+  local url
+  url=$(git remote get-url "$1" 2> /dev/null) || return 1
+  [[ $url =~ github\.com[:/]([^/]+)/ ]] || return 1
+  echo "${BASH_REMATCH[1]}"
+}
+
 # The owner a command is about, first match wins: -R/--repo, GH_REPO, a
 # github.com URL argument, an `api repos/...` path, `repo <verb> owner/name`,
-# then the checkout's origin. Free text (--body, --title) never counts.
+# then the remote gh defaults to. Free text (--body, --title) never counts.
 target_owner() {
-  local arg prev='' url
+  local arg prev=''
   for arg in "$@"; do
     case $prev in -R | --repo) owner_of "$arg" && return ;; esac
     case $arg in
@@ -51,13 +59,29 @@ target_owner() {
   if [[ ${1-} == repo && ${3-} == */* && ${3-} != -* ]]; then
     owner_of "$3" && return
   fi
-  url=$(git remote get-url origin 2> /dev/null) || return 0
-  [[ ! $url =~ github\.com[:/]([^/]+)/ ]] || echo "${BASH_REMATCH[1]}"
+  # The repo gh itself defaults to: a remote marked by `gh repo set-default`
+  # (remote.<name>.gh-resolved), then upstream, github, origin.
+  local name resolved
+  while read -r name resolved; do
+    name=${name#remote.}
+    name=${name%.gh-resolved}
+    [[ $resolved == base ]] || { owner_of "$resolved" && return; }
+    remote_owner "$name" && return
+  done < <(git config --get-regexp '^remote\..*\.gh-resolved$' 2> /dev/null)
+  for name in upstream github origin; do
+    remote_owner "$name" && return
+  done
+  return 0
 }
 
 dir=$(dirname "$self")
-if [[ ${1-} != auth ]] && "$dir/personal-github-token" wants "$(target_owner "$@")"; then
-  GH_TOKEN=$("$dir/personal-github-token")
+# A token the caller set wins, as it does for gh itself.
+if [[ -z ${GH_TOKEN-}${GITHUB_TOKEN-} && ${1-} != auth ]] \
+  && "$dir/personal-github-token" wants "$(target_owner "$@")"; then
+  GH_TOKEN=$("$dir/personal-github-token") && [[ -n $GH_TOKEN ]] || {
+    echo "gh: couldn't decrypt the personal GitHub PAT (personal-github-token); not falling back to the Coder token" >&2
+    exit 1
+  }
   export GH_TOKEN
 fi
 exec "$next" "$@"

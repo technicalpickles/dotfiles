@@ -27,7 +27,8 @@ mkdir -p "$HOME/.config/fnox" "$TEST_DIR/bin" "$TEST_DIR/realgh" "$TEST_DIR/repo
 for f in gh git-credential-personal-github personal-github-token; do
   cp "$DIR/bin/$f" "$TEST_DIR/bin/$f"
 done
-printf '#!/usr/bin/env bash\necho PAT\n' > "$TEST_DIR/bin/mise"
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\n[[ -e $HOME/decrypt-fails ]] && exit 1\necho PAT\n' > "$TEST_DIR/bin/mise"
 # shellcheck disable=SC2016 # stubs: expand when they run, not here
 printf '#!/usr/bin/env bash\necho "${GH_TOKEN:-coder}"\n' > "$TEST_DIR/realgh/gh"
 # shellcheck disable=SC2016
@@ -52,6 +53,15 @@ git -C "$TEST_DIR/repos/gusto-opted-in" config pickles.githubToken personal
 repo personal-opted-out https://github.com/technicalpickles/dotfiles.git
 git -C "$TEST_DIR/repos/personal-opted-out" config pickles.githubToken coder
 mkdir -p "$TEST_DIR/repos/none"
+# Forks: gh defaults to upstream, so the token must follow upstream, not origin,
+# unless `gh repo set-default` marked a remote.
+repo personal-fork-of-gusto https://github.com/technicalpickles/pickleton.git
+git -C "$TEST_DIR/repos/personal-fork-of-gusto" remote add upstream https://github.com/Gusto/pickleton.git
+repo gusto-fork-of-personal https://github.com/Gusto/dotfiles.git
+git -C "$TEST_DIR/repos/gusto-fork-of-personal" remote add upstream https://github.com/technicalpickles/dotfiles.git
+repo fork-set-default https://github.com/technicalpickles/pickleton.git
+git -C "$TEST_DIR/repos/fork-set-default" remote add upstream https://github.com/Gusto/pickleton.git
+git -C "$TEST_DIR/repos/fork-set-default" config remote.origin.gh-resolved base
 
 failures=0
 check() {
@@ -105,6 +115,10 @@ run_all() {
   gh_case "$P" gusto-opted-in pr list
   gh_case coder personal-opted-out pr list
   GH_REPO=technicalpickles/dotfiles gh_case "$P" gusto pr list
+  gh_case coder personal-fork-of-gusto pr list
+  gh_case "$P" gusto-fork-of-personal pr list
+  gh_case "$P" fork-set-default pr list
+  GH_TOKEN=CALLER gh_case CALLER personal pr list
 
   echo "git:"
   git_case "$P" personal technicalpickles/dotfiles
@@ -123,6 +137,20 @@ run_all PAT
 echo "== no PAT stored: everything gets the Coder token"
 rm "$HOME/.config/fnox/personal-github.toml"
 run_all coder
+
+echo "== PAT stored but decryption fails: fail closed, never the Coder token"
+touch "$HOME/.config/fnox/personal-github.toml" "$HOME/decrypt-fails"
+got=$(
+  cd "$TEST_DIR/repos/personal" && gh pr list 2>&1
+  echo "exit=$?"
+)
+check "gh: couldn't decrypt the personal GitHub PAT (personal-github-token); not falling back to the Coder token
+exit=1" "$got" "[personal] gh pr list"
+got=$(cd "$TEST_DIR/repos/personal" \
+  && printf 'protocol=https\nhost=github.com\npath=technicalpickles/dotfiles.git\n\n' \
+  | git credential fill 2>&1 | grep -c '^password=')
+check 0 "$got" "[personal] git credential for technicalpickles/dotfiles stops (quit=1)"
+git_case coder gusto Gusto/pickleton
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures failure(s)"
