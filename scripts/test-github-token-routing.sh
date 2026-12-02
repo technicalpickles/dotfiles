@@ -20,7 +20,8 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 
 export HOME="$TEST_DIR/home"
 export GIT_CONFIG_NOSYSTEM=1
-unset GH_TOKEN GITHUB_TOKEN GH_REPO
+unset GH_TOKEN GITHUB_TOKEN GH_REPO GIT_ASKPASS SSH_ASKPASS
+export GIT_TERMINAL_PROMPT=0
 mkdir -p "$HOME/.config/fnox" "$TEST_DIR/bin" "$TEST_DIR/realgh" "$TEST_DIR/repos"
 
 for f in gh git-credential-personal-github personal-github-token; do
@@ -30,7 +31,7 @@ printf '#!/usr/bin/env bash\necho PAT\n' > "$TEST_DIR/bin/mise"
 # shellcheck disable=SC2016 # stubs: expand when they run, not here
 printf '#!/usr/bin/env bash\necho "${GH_TOKEN:-coder}"\n' > "$TEST_DIR/realgh/gh"
 # shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\n[[ $1 == get ]] && echo password=coder\n' > "$TEST_DIR/bin/coder-helper"
+printf '#!/usr/bin/env bash\n[[ $1 == get ]] && printf "username=x-access-token\\npassword=coder\\n"\n' > "$TEST_DIR/bin/coder-helper"
 chmod +x "$TEST_DIR"/bin/* "$TEST_DIR/realgh/gh"
 export PATH="$TEST_DIR/bin:$TEST_DIR/realgh:$PATH"
 
