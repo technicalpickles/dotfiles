@@ -5,9 +5,16 @@
 # The identity file sits beside it, so this guards against stray reads, not a
 # process that goes looking.
 #
-#   personal-github-token          print the token (credential helper, gh wrapper)
-#   personal-github-token store    read a token on stdin, encrypt and save it
-#   personal-github-token exists   exit 0 when a token is stored
+#   personal-github-token                print the token
+#   personal-github-token store          read a token on stdin, encrypt and save it
+#   personal-github-token wants <owner>  exit 0 when a request for <owner>'s
+#                                        repos, from the current checkout,
+#                                        should use the PAT
+#
+# `wants` is the one routing rule, shared by git-credential-personal-github and
+# the gh wrapper. A checkout's `git config pickles.githubToken personal|coder`
+# wins; otherwise technicalpickles gets the PAT and every other owner the Coder
+# token. With no token stored the answer is always no.
 set -euo pipefail
 
 dir="$HOME/.config/fnox"
@@ -16,10 +23,17 @@ identity="$dir/personal-github.key"
 
 case "${1:-get}" in
   get)
-    exec mise exec -- fnox -c "$config" get GH_TOKEN
+    # From $HOME so the current repo's mise.toml doesn't pull in its tools.
+    exec mise -C "$HOME" exec -- fnox -c "$config" get GH_TOKEN
     ;;
-  exists)
-    [[ -r $config ]]
+  wants)
+    [[ -r $config ]] || exit 1
+    case $(git config --get pickles.githubToken 2>/dev/null) in
+      personal) exit 0 ;;
+      coder) exit 1 ;;
+    esac
+    owner=${2-}
+    [[ ${owner,,} == technicalpickles ]]
     ;;
   store)
     umask 077
@@ -37,11 +51,11 @@ type = "age"
 recipients = ["$recipient"]
 key_file = "$identity"
 TOML
-    mise exec -- fnox -c "$config" set GH_TOKEN >/dev/null
+    mise -C "$HOME" exec -- fnox -c "$config" set GH_TOKEN >/dev/null
     echo "stored (encrypted) in $config"
     ;;
   *)
-    echo "usage: personal-github-token [get|store|exists]" >&2
+    echo "usage: personal-github-token [get|store|wants <owner>]" >&2
     exit 2
     ;;
 esac

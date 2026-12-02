@@ -207,12 +207,14 @@ if command_available gh; then
 fi
 
 if [ "$DOTPICKLES_ROLE" = work-coder ]; then
-  # After the gh block on purpose: its github.com reset would clear this one.
-  # The Coder App token can't reach personal repos, so technicalpickles/* asks
-  # bin/git-credential-personal-github (the encrypted PAT) instead. Every other
-  # github.com URL keeps the gh helper above.
-  echo "  → personal PAT helper for github.com/technicalpickles"
-  personal=https://github.com/technicalpickles
-  git config --file ~/.gitconfig.local --replace-all "credential.$personal.helper" ""
-  git config --file ~/.gitconfig.local --add "credential.$personal.helper" "!$HOME/.pickles/bin/git-credential-personal-github"
+  # After the gh block on purpose: it resets github.com's helpers. The Coder App
+  # token can't reach personal repos, so bin/git-credential-personal-github (the
+  # encrypted PAT) goes first and answers when `personal-github-token wants`
+  # the request's owner; otherwise it stays quiet and gh's helper answers.
+  # useHttpPath makes git send the owner/repo path it needs.
+  echo "  → personal PAT helper ahead of gh's for github.com"
+  git config --file ~/.gitconfig.local --replace-all credential.https://github.com.helper ""
+  git config --file ~/.gitconfig.local --add credential.https://github.com.helper "!$HOME/.pickles/bin/git-credential-personal-github"
+  git config --file ~/.gitconfig.local --add credential.https://github.com.helper "!$gh_path auth git-credential"
+  git config --file ~/.gitconfig.local credential.https://github.com.useHttpPath true
 fi

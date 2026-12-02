@@ -21,6 +21,9 @@ pre-commit:
     typecheck:
       glob: '*.ts'
       run: npm run typecheck
+    github-token-routing:
+      glob: '{bin/gh,bin/git-credential-personal-github,bin/personal-github-token,gitconfig.sh,scripts/test-github-token-routing.sh}'
+      run: ./scripts/test-github-token-routing.sh
 #     rubocop:
 #       tags: backend style
 #       glob: "*.rb"

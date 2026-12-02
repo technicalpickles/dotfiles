@@ -40,3 +40,14 @@ jobs:
 
       - name: Run agent gitconfig test
         run: ./scripts/test-agent-gitconfig.sh
+
+  github-token-routing:
+    name: Personal PAT vs Coder token routing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run GitHub token routing test
+        run: ./scripts/test-github-token-routing.sh

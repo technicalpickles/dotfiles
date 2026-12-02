@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 #
-# gh, but technicalpickles/* gets the personal PAT (personal-github-token)
-# instead of the Coder App token, which only reaches the Gusto orgs.
-# Everything else, and any machine with no PAT stored, passes straight
-# through to the next gh on PATH.
-#
-# Personal when: an argument names technicalpickles/ (-R, a URL, an api path);
-# otherwise, with no -R/--repo given, when the current repo's origin is
-# technicalpickles/. `gh auth ...` always passes through, so git's
-# `gh auth git-credential` helper keeps its own URL-based answer.
+# gh, but a command about a repo that `personal-github-token wants` gets the
+# personal PAT instead of the Coder App token, which only reaches the Gusto
+# orgs. Everything else, `gh auth ...`, and any machine with no PAT stored
+# pass straight through to the next gh on PATH.
 set -euo pipefail
 
 self=$(realpath "$0")
@@ -20,21 +15,45 @@ while IFS= read -r candidate; do
 done < <(type -ap gh)
 [[ -n $next ]] || { echo "gh: no gh found on PATH" >&2; exit 127; }
 
-personal() {
-  local arg explicit_repo=
+# owner/name, HOST/owner/name or a URL -> owner
+owner_of() {
+  local spec=${1#*://}
+  spec=${spec#github.com/}
+  echo "${spec%%/*}"
+}
+
+# The owner a command is about, first match wins: -R/--repo, GH_REPO, a
+# github.com URL argument, an `api repos/...` path, `repo <verb> owner/name`,
+# then the checkout's origin. Free text (--body, --title) never counts.
+target_owner() {
+  local arg prev='' url
   for arg in "$@"; do
-    [[ $arg == *technicalpickles/* ]] && return 0
-    [[ $arg == -R || $arg == --repo || $arg == --repo=* ]] && explicit_repo=1
+    case $prev in -R | --repo) owner_of "$arg" && return ;; esac
+    case $arg in
+      --repo=*) owner_of "${arg#--repo=}" && return ;;
+      -R?*) owner_of "${arg#-R}" && return ;;
+    esac
+    prev=$arg
   done
-  [[ -z $explicit_repo ]] || return 1
-  [[ ${GH_REPO-} == technicalpickles/* ]] && return 0
-  local url
-  url=$(git remote get-url origin 2>/dev/null) || return 1
-  [[ $url =~ github\.com[:/]technicalpickles/ ]]
+  [[ -z ${GH_REPO-} ]] || { owner_of "$GH_REPO" && return; }
+  for arg in "$@"; do
+    [[ $arg != https://github.com/* ]] || { owner_of "$arg" && return; }
+  done
+  if [[ ${1-} == api ]]; then
+    for arg in "${@:2}"; do
+      arg=${arg#/}
+      [[ $arg != repos/* ]] || { owner_of "${arg#repos/}" && return; }
+    done
+  fi
+  if [[ ${1-} == repo && ${3-} == */* && ${3-} != -* ]]; then
+    owner_of "$3" && return
+  fi
+  url=$(git remote get-url origin 2>/dev/null) || return 0
+  [[ ! $url =~ github\.com[:/]([^/]+)/ ]] || echo "${BASH_REMATCH[1]}"
 }
 
 dir=$(dirname "$self")
-if [[ ${1-} != auth ]] && "$dir/personal-github-token" exists && personal "$@"; then
+if [[ ${1-} != auth ]] && "$dir/personal-github-token" wants "$(target_owner "$@")"; then
   GH_TOKEN=$("$dir/personal-github-token")
   export GH_TOKEN
 fi
