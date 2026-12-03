@@ -198,9 +198,18 @@ if command_available gh; then
   # successful auth re-caches a credential in osxkeychain via `store`, which
   # is what makes the leak self-healing/recurring even after manually
   # deleting the stale Keychain item.
-  echo "  → enabling gh credential helper (reset, so it wins over osxkeychain)"
+  #
+  # Skipped per URL when the system config already has its own helper there
+  # (see system_owns_credentials_for): on a Coder workspace the reset would
+  # throw away /etc/gitconfig's `helper = coder` and route git through gh
+  # for no reason.
   gh_path=$(which gh)
   for remote in https://github.com https://gist.github.com; do
+    if system_owns_credentials_for "$remote"; then
+      echo "  → leaving $remote credentials to the system gitconfig's helper"
+      continue
+    fi
+    echo "  → enabling gh credential helper for $remote (reset, so it wins over osxkeychain)"
     git config --file ~/.gitconfig.local --replace-all "credential.$remote.helper" ""
     git config --file ~/.gitconfig.local --add "credential.$remote.helper" "!$gh_path auth git-credential"
   done
