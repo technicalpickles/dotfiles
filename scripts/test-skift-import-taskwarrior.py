@@ -45,22 +45,40 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(report["skipped_status_completed"], 1)
         self.assertEqual(report["skipped_status_deleted"], 1)
 
-    def test_project_slug_and_area_label(self):
-        ts = [task("a", project="Home Lab.Network.dns"), task("b", project="home-lab"), task("c")]
-        projects, _ = imp.plan_projects(ts)
-        self.assertEqual(sorted(projects), ["home-lab", "inbox"])
-        patch, _, _ = patch_for(ts, "home-lab")
-        labels = [n["labels"] for n in creates(patch)]
-        self.assertIn(["area:Home Lab.Network.dns"], labels)
-        self.assertIn(["area:home-lab"], labels)
-        inbox, _, reqs = patch_for(ts, "inbox")
-        self.assertNotIn("labels", creates(inbox)[0])
+    def test_project_slug_is_whole_name_lowercased_with_dots(self):
+        ts = [task("a", project="Home.Network.dns"), task("b", project="home"), task("c")]
+        projects, report = imp.plan_projects(ts)
+        self.assertEqual(sorted(projects), ["home", "home.network.dns", "inbox"])
+        self.assertEqual(projects["home.network.dns"]["title"], "Home.Network.dns")
+        patch, _, reqs = patch_for(ts, "home.network.dns")
+        self.assertNotIn("labels", creates(patch)[0])  # no area: label
         self.assertEqual(reqs["inbox"]["createProject"]["title"], "inbox")
+        self.assertEqual(report["project_slug_collisions"], 0)
 
     def test_slug_rules(self):
-        self.assertEqual(imp.slugify("My  Proj_1!"), "my-proj-1")
+        self.assertEqual(imp.slugify("My  Proj_1!"), "my--proj_1!")
+        self.assertEqual(imp.slugify("a/b#c d\te.F"), "a-b-c-d-e.f")
         self.assertEqual(len(imp.slugify("x" * 300)), 100)
-        self.assertEqual(imp.slugify("!!!"), "inbox")
+        self.assertEqual(imp.slugify(""), "inbox")
+
+    def test_slug_collisions_reported(self):
+        ts = [task("a", project="Foo Bar"), task("b", project="foo/bar"), task("c", project="foo-bar")]
+        projects, report = imp.plan_projects(ts)
+        self.assertEqual(list(projects), ["foo-bar"])
+        self.assertEqual(report["project_slug_collisions"], 1)
+
+    def test_almanac_key_labels(self):
+        # sha256("example-key") computed independently with `shasum -a 256`
+        known = "c018c41c1afaf2c0"
+        ts = [task("a", almanac_key="example-key", almanac_target="t", tags=["x"]),
+              task("b", almanac_key="example-key", tags=["almanac"])]
+        patch, report, _ = patch_for(ts, "inbox")
+        a, b = creates(patch)
+        self.assertEqual(a["labels"], ["x", "almanac", "almanac-key:" + known])
+        self.assertEqual(b["labels"], ["almanac", "almanac-key:" + known])
+        self.assertEqual(report["almanac_key_labels"], 2)
+        self.assertNotIn("unmapped_field_almanac_key", report)
+        self.assertEqual(report["unmapped_field_almanac_target"], 1)
 
     def test_tags_become_labels(self):
         patch, _, _ = patch_for([task("a", tags=["errand", "phone"])], "inbox")

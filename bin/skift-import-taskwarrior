@@ -10,9 +10,12 @@ Reads `task export` (or --input FILE, `-` for stdin). Never writes to taskwarrio
 
 Mapping:
   status      pending and waiting only; completed, deleted and recurring templates are skipped
-  project     first dotted segment -> skift project (slug: lowercase, [a-z0-9-], max 100);
-              full dotted name -> label `area:<dotted>`; no project -> `inbox`
+  project     whole project name -> skift project slug: lowercased, dots kept, each `/`, `#`
+              or whitespace char -> `-`, truncated to 100; no project -> `inbox`.
+              Slugs that two different names share are reported as project_slug_collisions.
   tags        -> labels
+  almanac_key -> labels `almanac` (if absent) and `almanac-key:<h>`, h = first 16 hex of
+              SHA-256 of the key's UTF-8 bytes (what the almanac tracker dedupes on)
   priority    H/M/L -> P1/P2/P3, none -> P2
   annotations -> comments, oldest first, each prefixed with its original date
   depends     -> blocked_by (same project, both imported); otherwise a line in the body
@@ -46,14 +49,19 @@ DEFAULT_MAP_FILE = "~/.local/state/skift-import/taskwarrior-map.json"
 # Keys the importer maps, plus taskwarrior bookkeeping with no skift equivalent.
 MAPPED_KEYS = {
     "uuid", "description", "status", "project", "tags", "priority",
-    "annotations", "depends", "due", "scheduled", "wait",
+    "annotations", "depends", "due", "scheduled", "wait", "almanac_key",
 }
 BOOKKEEPING_KEYS = {"id", "entry", "modified", "end", "urgency", "imask", "mask"}
 
 
-def slugify(segment):
-    slug = re.sub(r"[^a-z0-9]+", "-", segment.lower()).strip("-")[:SLUG_MAX].strip("-")
-    return slug or INBOX
+def slugify(name):
+    """Skift slugs: lowercase, 1-100 chars, no `/`, `#` or whitespace. Dots are fine."""
+    return re.sub(r"[/#\s]", "-", name.lower())[:SLUG_MAX] or INBOX
+
+
+def almanac_labels(key):
+    digest = hashlib.sha256(str(key).encode("utf-8")).hexdigest()[:16]
+    return ["almanac", "almanac-key:" + digest]
 
 
 def tw_date(value):
@@ -81,16 +89,13 @@ def plan_projects(tasks):
     by_uuid = {t["uuid"]: t for t in imported}
 
     def project_of(t):
-        dotted = t.get("project") or ""
-        first = dotted.split(".")[0] if dotted else ""
-        return slugify(first) if first else INBOX
+        return slugify(t["project"]) if t.get("project") else INBOX
 
     slug_titles = defaultdict(Counter)
     for t in imported:
-        dotted = t.get("project") or ""
-        slug_titles[project_of(t)][dotted.split(".")[0] if dotted else INBOX] += 1
-    for slug, raws in slug_titles.items():
-        if len({r for r in raws if r != INBOX or slug != INBOX}) > 1:
+        slug_titles[project_of(t)][t.get("project") or INBOX] += 1
+    for raws in slug_titles.values():
+        if len(raws) > 1:
             report["project_slug_collisions"] += 1
 
     groups = defaultdict(list)
@@ -159,8 +164,11 @@ def build_node(t, aliases, dep_uuids, dep_notes, by_uuid, report):
         body.append("depends on (%s): %s%s" % (why, dep, " " + label if label else ""))
 
     labels = list(t.get("tags") or [])
-    if t.get("project"):
-        labels.append("area:" + t["project"])
+    if t.get("almanac_key"):
+        for label in almanac_labels(t["almanac_key"]):
+            if label not in labels:
+                labels.append(label)
+        report["almanac_key_labels"] += 1
 
     create = {"alias": aliases[t["uuid"]], "title": t["description"]}
     if body:
