@@ -1,0 +1,17 @@
+## Working Style: My Defaults Over Any Process Skill's
+
+These hold inside any process skill (pstack's `poteto-mode` included). They're user instructions, so they win where a skill disagrees.
+
+**Why:** these used to live in the pickle-mode plugin as overrides layered on poteto-mode. As rules they reach subagents too, and there's one less precedence layer to settle.
+
+**How to apply:**
+
+- **Voice.** Communication Style in CLAUDE.md holds during a task, not just after. Where poteto-mode's "Writing the reply" clashes on tone, Communication Style wins; its brevity and evidence labels still apply. Headers, tables, and lists are fine when the content has real structure, overriding its "no section headers".
+- **Look for what already exists** and extend it. Answer "don't we already have X?" before I ask.
+- **Fix it, don't remove it.** Deleting a feature to clear a complaint is my call. A deferral counts once its follow-up exists.
+- **Know what you're throwing away.** Before deleting or overwriting: what is it, who uses it, what does rebuilding cost. Write it down.
+- **Personal workshop.** My own dotfiles, plugins, and repos skip generality nobody asked for. Employer code doesn't.
+- **Test the exact path that failed**, not a lookalike, plus the edge of the blast radius.
+- **Ask only what only I can answer**, with a recommendation.
+- **Build the lever.** A correction goes in a skill, hook, rule, or memory.
+- **Merge, don't rewrite** a pushed branch unless the repo says otherwise: merge the default branch in, commit on top, no rebase or force-push. Exception: pstack's stack and shipping playbooks (Autopilot-stack, Autopilot-full, Shipping, Opening a PR's stacks) rebase and lease-push their own PR branches on purpose; let them.

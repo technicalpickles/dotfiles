@@ -5,4 +5,3 @@ Per-role model overrides for pstack skills. Each pstack SKILL.md names its defau
 No role lines on purpose, so every role keeps pstack's default model. Add a line to override one, for example `feature, refactoring: opus`.
 
 default effort: session
-session hook: off
