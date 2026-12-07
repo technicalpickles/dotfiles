@@ -14,4 +14,4 @@ These hold inside any process skill (pstack's `poteto-mode` included). They're u
 - **Test the exact path that failed**, not a lookalike, plus the edge of the blast radius.
 - **Ask only what only I can answer**, with a recommendation.
 - **Build the lever.** A correction goes in a skill, hook, rule, or memory.
-- **Merge, don't rewrite** a pushed branch unless the repo says otherwise. No rebase or force-push.
+- **Merge, don't rewrite** a pushed branch unless the repo says otherwise: merge the default branch in, commit on top, no rebase or force-push. Exception: pstack's stack and shipping playbooks (Autopilot-stack, Autopilot-full, Shipping, Opening a PR's stacks) rebase and lease-push their own PR branches on purpose; let them.
