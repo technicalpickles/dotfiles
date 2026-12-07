@@ -92,10 +92,7 @@
   // hand stays that way. The private role overlay
   // (~/.config/dotpickles/roles/$ROLE.jsonc) can add its own "installPlugins"
   // and "marketplaces" for anything Gusto-internal.
-  "installPlugins": [
-    "pstack@pstack-claude",
-    "pickle-mode@pickled-claude-plugins",
-  ],
+  "installPlugins": ["pstack@pstack-claude"],
 
   // Plugins to disable at user scope, keyed "<plugin>@<marketplace-key>" with
   // the roles that disable them. Applied by claude/configure-marketplaces.sh
