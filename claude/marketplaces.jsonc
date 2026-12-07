@@ -99,5 +99,16 @@
   // via `claude plugin disable`; roles not listed are left alone.
   "disabledPlugins": {
     "github-actions@pickled-claude-plugins": ["work", "work-coder"],
+    // Retired for vanilla poteto-mode (rules/working-style.md + agents/playbooks).
+    // installPlugins never uninstalls, so this turns it off wherever it's still
+    // installed; otherwise its SessionStart routing fights pstack's own hook.
+    "pickle-mode@pickled-claude-plugins": [
+      "home",
+      "work",
+      "work-coder",
+      "container",
+      "claude-code-remote",
+      "coi-host",
+    ],
   },
 }
