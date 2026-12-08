@@ -40,3 +40,14 @@ jobs:
 
       - name: Run agent gitconfig test
         run: ./scripts/test-agent-gitconfig.sh
+
+  gh-credential-helper:
+    name: gh credential helper defers to a system-scoped helper
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run gh credential helper test
+        run: ./scripts/test-gh-credential-helper.sh

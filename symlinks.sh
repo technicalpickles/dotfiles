@@ -37,6 +37,38 @@ link_directory_contents config
 mkdir -p "$HOME/.config/herdr"
 link config/herdr/config.toml "$HOME/.config/herdr/config.toml"
 
+# herdr-app (the desktop app): same file-level rule. ~/.config/herdr-app holds
+# its live socket, telemetry, view/window state, and app-rewritten files
+# (AGENTS.md, frame/, icons/). settings.json stays unlinked: the app writes it
+# from the Settings UI, and a write that renames over a symlink would silently
+# swap it for a plain file. config/herdr-app/settings.json is the seed, copied
+# only when none exists.
+mkdir -p "$HOME/.config/herdr-app/themes"
+link config/herdr-app/keys.json "$HOME/.config/herdr-app/keys.json"
+for theme in config/herdr-app/themes/*.json; do
+  link "$theme" "$HOME/.config/herdr-app/themes/$(basename "$theme")"
+done
+# Seed the theme without owning settings.json: only when none is set, so a
+# later pick from the app's theme menu sticks.
+herdr_app_settings="$HOME/.config/herdr-app/settings.json"
+if [ ! -s "$herdr_app_settings" ]; then
+  cp config/herdr-app/settings.json "$herdr_app_settings"
+fi
+if command -v jq > /dev/null; then
+  if [ ! -s "$herdr_app_settings" ]; then
+    echo '{"theme": "catppuccin"}' > "$herdr_app_settings"
+  elif [ "$(jq -r '.theme // empty' "$herdr_app_settings")" = "" ]; then
+    jq '.theme = "catppuccin"' "$herdr_app_settings" > "$herdr_app_settings.tmp" \
+      && mv "$herdr_app_settings.tmp" "$herdr_app_settings"
+  fi
+fi
+
+# herdr-core (hc): link only the templates; the dir also holds live state.
+mkdir -p "$HOME/.config/herdr-core/templates"
+for tpl in config/herdr-core/templates/*.md; do
+  link "$tpl" "$HOME/.config/herdr-core/templates/$(basename "$tpl")"
+done
+
 # Link LaunchAgents if on macOS
 if running_macos; then
   mkdir -p "$HOME/Library/LaunchAgents"

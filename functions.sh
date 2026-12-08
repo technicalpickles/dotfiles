@@ -22,6 +22,16 @@ command_available() {
   which "$1" > /dev/null 2>&1
 }
 
+# True when the system gitconfig sets a credential helper scoped to this URL,
+# like a Coder workspace's `[credential "https://github.com"] helper = coder`
+# in /etc/gitconfig. The platform owns that host's credentials then, so
+# gitconfig.sh leaves it alone instead of resetting it to gh. Unscoped system
+# helpers don't count: Homebrew's bare `credential.helper = osxkeychain` is
+# the one the reset exists to get rid of.
+system_owns_credentials_for() {
+  git config --system --get-all "credential.$1.helper" 2> /dev/null | grep -q .
+}
+
 fzf_available() {
   command_available fzf
 }
@@ -69,7 +79,9 @@ link_directory_contents() {
   # sshconfig.sh handles config/1password's role-aware agent.toml symlink).
   # config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
   # session.json, and logs in ~/.config/herdr, which must not land in the repo.
-  local -a skip=(config home config/fish config/1password config/herdr)
+  # config/herdr-app is file-linked the same way, for the same reason.
+  # config/herdr-core is file-linked likewise (templates only).
+  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
   for linkable in $(find_targets "${directory}"); do
     local should_skip=false
     for s in "${skip[@]}"; do
