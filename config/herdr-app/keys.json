@@ -17,7 +17,6 @@
     "cmd-shift-l": "layout.switch",
     "cmd-n": "space.new",
     "cmd-p": "mod.open:picker",
-    "cmd-shift-n": "mod.open:pickleton-picker",
     "cmd-shift-p": "app.palette",
     "cmd-,": "app.settings",
     "cmd-d": "pane.split:right",
@@ -73,7 +72,11 @@
     "cmd-shift-6": "agent.select:6",
     "cmd-shift-7": "agent.select:7",
     "cmd-shift-8": "agent.select:8",
-    "cmd-shift-9": "agent.select:9"
+    "cmd-shift-9": "agent.select:9",
+    "cmd-e": "mod.open:herdr-nvim",
+    "cmd-o": "herdr-nvim.pick",
+    "cmd-shift-e": "herdr-nvim.reveal",
+    "cmd-shift-n": "mod.open:pickleton-picker"
   },
   "terminal": {
     "cmd-f": "terminal.search",
