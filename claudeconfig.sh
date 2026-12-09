@@ -79,6 +79,11 @@ setup_claude_directory() {
   # reads its session hook setting from the same path).
   link "claude/pstack-models.md" "$HOME/.claude/pstack-models.md"
 
+  # Home playbooks: poteto-mode applies ~/.agents/playbooks/ overlays in every
+  # repo, after its bundled playbook and before a repo's own .agents/playbooks/.
+  mkdir -p "$HOME/.agents"
+  link "agents/playbooks" "$HOME/.agents/playbooks"
+
   # Symlink rules/ (topic-specific global agent instructions, loaded like CLAUDE.md).
   # Per-file, not a single directory symlink, so a rule can opt out of roles it
   # doesn't apply to via a `<!-- dotpickles_role: role1,role2 -->` marker on its

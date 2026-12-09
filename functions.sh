@@ -79,7 +79,9 @@ link_directory_contents() {
   # sshconfig.sh handles config/1password's role-aware agent.toml symlink).
   # config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
   # session.json, and logs in ~/.config/herdr, which must not land in the repo.
-  local -a skip=(config home config/fish config/1password config/herdr)
+  # config/herdr-app is file-linked the same way, for the same reason.
+  # config/herdr-core is file-linked likewise (templates only).
+  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
   for linkable in $(find_targets "${directory}"); do
     local should_skip=false
     for s in "${skip[@]}"; do

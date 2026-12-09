@@ -56,6 +56,14 @@ node = "lts"
 # `npx -y ccstatusline@x.y.z` because npm startup alone cost 21-68% CPU per
 # refresh, per session. Pinned: bump on purpose.
 "npm:ccstatusline" = "2.2.32"
+# Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
+# pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
+# on every call; its bin shim runs the global node, like ccstatusline's.
+# bk 3.x is the official CLI. Here, not Brewfile.work, so every role gets one copy.
+"aqua:buildkite/cli" = "3.67.0"
+# allow_low_downloads: mise refuses npm packages under 1000 weekly downloads, and
+# bktide has ~576. It's our own package (technicalpickles/bktide).
+"npm:bktide" = { version = "1.0.1782920867", allow_low_downloads = true }
 # 1Password CLI. The app's "Integrate with 1Password CLI" toggle only lets `op`
 # talk to the app; it doesn't install the binary. Here, not Brewfile, so Coder
 # gets it too.
