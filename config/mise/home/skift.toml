@@ -1,0 +1,5 @@
+# Home-role-only. skift (steading-ai/skift) holds the personal backlog on
+# picklelab; picklehome's homelab/services/skift/README.md has the service side.
+# Keep the minor in step with the server's image there.
+[tools]
+"github:steading-ai/skift" = "0.5.2"
