@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Give every node imported from taskwarrior a `taskwarrior: <uuid>` comment (ADR 0072, decision 2).
+
+Usage:
+  skift-tw-uuids [--map-file FILE] [--only REF ...] [--limit N] [--jobs N] [--dry-run]
+
+Reads the importer's map file (taskwarrior uuid -> `slug#N`). For each node it adds the
+comment `taskwarrior: <uuid>` and then resolves it, so `skift search <uuid>` finds the node
+while claimants see no unresolved note. A node already carrying the comment is skipped, or
+only resolved if the comment is still open. Writes use request ids derived from the uuid
+(`tw-uuid-<uuid>`, `tw-uuid-resolve-<uuid>`), so re-running converges to the same state.
+
+Talks to skift through the `skift` CLI and its config. Never touches taskwarrior.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+DEFAULT_MAP_FILE = "~/.local/state/skift-import/taskwarrior-map.json"
+
+
+def skift(*args, stdin=None):
+    out = subprocess.run(
+        ["skift", *args, "--output", "json"], input=stdin, capture_output=True, text=True
+    )
+    if out.returncode != 0:
+        raise RuntimeError(f"skift {' '.join(args)}: {out.stderr.strip()}")
+    return json.loads(out.stdout) if out.stdout.strip() else {}
+
+
+def find_comment(ref, line):
+    shown = skift("node", "show", ref, "--view", "full")
+    for comment in shown.get("comments") or []:
+        if comment.get("body", "").strip() == line:
+            return comment
+    return None
+
+
+def converge(uuid, ref, dry_run):
+    line = f"taskwarrior: {uuid}"
+    comment = find_comment(ref, line)
+    if comment and comment.get("resolved_at"):
+        return "present"
+    if dry_run:
+        return "would-resolve" if comment else "would-add"
+    outcome = "resolved"
+    if not comment:
+        skift("comment", ref, line, "--request-id", f"tw-uuid-{uuid}")
+        comment = find_comment(ref, line)
+        if not comment:
+            raise RuntimeError(f"{ref}: comment added but not found on re-read")
+        outcome = "added"
+    patch = {"project": ref.split("#")[0], "ops": [{"resolve_comment": {"comment_id": comment["id"]}}]}
+    skift("patch", "apply", "-", "--request-id", f"tw-uuid-resolve-{uuid}", stdin=json.dumps(patch))
+    return outcome
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--map-file", default=DEFAULT_MAP_FILE)
+    parser.add_argument("--only", nargs="+", metavar="REF", help="only these node references")
+    parser.add_argument("--limit", type=int, help="stop after this many nodes")
+    parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--dry-run", action="store_true", help="read only; report what would change")
+    args = parser.parse_args()
+
+    with open(os.path.expanduser(args.map_file)) as f:
+        mapping = sorted(json.load(f).items(), key=lambda kv: kv[1])
+    if args.only:
+        wanted = set(args.only)
+        mapping = [kv for kv in mapping if kv[1] in wanted]
+    if args.limit:
+        mapping = mapping[: args.limit]
+
+    def run(kv):
+        uuid, ref = kv
+        try:
+            return ref, converge(uuid, ref, args.dry_run)
+        except Exception as e:  # report and keep going; a rerun picks it up
+            return ref, f"failed: {e}"
+
+    counts = Counter()
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for ref, outcome in pool.map(run, mapping):
+            counts["failed" if outcome.startswith("failed") else outcome] += 1
+            if outcome.startswith("failed") or args.only:
+                print(f"{ref}\t{outcome}", file=sys.stderr)
+    print(json.dumps({"nodes": len(mapping), **counts}, sort_keys=True))
+    return 1 if counts["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
