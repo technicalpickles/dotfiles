@@ -155,7 +155,7 @@
 
   // Nudge (non-blocking) when a Write/Edit lands a bare numeric task/plan-step
   // ID in a durable, resumed-later artifact (.parkinglot handoffs, .beans,
-  // auto-memory files). See claude/rules/taskwarrior.md and bean
+  // auto-memory files). See bean
   // dotfiles-cokl -- this pattern caused repeated real damage (annotations
   // and `done` calls landing on the wrong taskwarrior task after ID drift).
   // Always returns permissionDecision "allow" (or {} on no match), so it
@@ -168,7 +168,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -c '.tool_input as $ti | ($ti.file_path // \"\") as $fp | ($ti.content // $ti.new_string // \"\") as $content | (($fp | test(\"\\\\.parkinglot/[^/]*\\\\.md$\")) or ($fp | test(\"\\\\.beans/[^/]*\\\\.md$\")) or ($fp | test(\"/\\\\.claude/projects/[^/]+/memory/[^/]*\\\\.md$\"))) as $in_scope | ($content | test(\"\\\\btask\\\\s*#?\\\\s*[0-9]{1,5}\\\\b\"; \"i\")) as $has_numeric_id | if ($in_scope and $has_numeric_id) then {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This file (\\($fp)) is a durable/resumed-later artifact (.parkinglot, .beans, or auto-memory) per claude/rules/taskwarrior.md. It cites a bare numeric ID (e.g. \\\"task 465\\\"). These drift: taskwarrior integer IDs get reused as the pending list changes, and plan-step ordinals shift when steps are inserted or reordered. Resolve to a taskwarrior UUID (task <uuid> info) or a stable kebab-case slug before finalizing this write.\"}} else {} end' 2>/dev/null || true",
+            "command": "jq -c '.tool_input as $ti | ($ti.file_path // \"\") as $fp | ($ti.content // $ti.new_string // \"\") as $content | (($fp | test(\"\\\\.parkinglot/[^/]*\\\\.md$\")) or ($fp | test(\"\\\\.beans/[^/]*\\\\.md$\")) or ($fp | test(\"/\\\\.claude/projects/[^/]+/memory/[^/]*\\\\.md$\"))) as $in_scope | ($content | test(\"\\\\btask\\\\s*#?\\\\s*[0-9]{1,5}\\\\b\"; \"i\")) as $has_numeric_id | if ($in_scope and $has_numeric_id) then {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This file (\\($fp)) is a durable/resumed-later artifact (.parkinglot, .beans, or auto-memory). It cites a bare numeric ID (e.g. \\\"task 465\\\"). These drift: taskwarrior integer IDs get reused as the pending list changes, and plan-step ordinals shift when steps are inserted or reordered. Cite a skift node as slug#N (stable), an old taskwarrior task by UUID, or a plan step by a stable kebab-case slug before finalizing this write.\"}} else {} end' 2>/dev/null || true",
           },
         ],
       },
@@ -187,6 +187,20 @@
           {
             "type": "command",
             "command": "jq -c '(.tool_input.command // \"\") as $c | ($c | test(\"\\\\btask\\\\s+([0-9]{1,6})\\\\s+(done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $risky | if $risky then ($c | capture(\"\\\\btask\\\\s+(?<id>[0-9]{1,6})\\\\s+(?<verb>done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $m | {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This mutates taskwarrior task \\($m.id) by its plain numeric ID (`\\($m.verb)`). Numeric IDs are reused as the pending list reorders -- if this ID was captured more than a couple of commands ago (or anything else touched taskwarrior in between), re-resolve it first: `task \\($m.id) info` (or re-grep by description) to confirm it still points at the task you mean. See the taskwarrior skill Durable references section.\"}} else {} end' 2>/dev/null || true",
+          },
+        ],
+      },
+      // Taskwarrior freeze (ADR 0072): the backlog is skift now, so
+      // taskwarrior is read-only for agents. Denies write subcommands;
+      // reads and `task sync` pass. Tested by
+      // scripts/test-taskwarrior-freeze-hook.sh.
+      {
+        "matcher": "Bash",
+        "if": "Bash(task:*)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-taskwarrior-freeze-hook",
           },
         ],
       },

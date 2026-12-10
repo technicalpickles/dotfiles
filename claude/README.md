@@ -45,14 +45,15 @@ claude/
 │   ├── rust.jsonc         # Rust ecosystem (cargo, rustup)
 │   ├── shell.jsonc        # Shell utilities (jq, fd, grep, etc.)
 │   ├── skills.jsonc       # Skill permissions
-│   ├── taskwarrior.jsonc  # Taskwarrior
+│   ├── skift.jsonc        # skift, the backlog (ADR 0072)
+│   ├── taskwarrior.jsonc  # Taskwarrior, read-only since ADR 0072
 │   ├── xcode.jsonc        # Xcode/Swift toolchain
 │   └── xurl.jsonc         # X API (xurl / xtweet)
 ├── rules/                 # Topic-specific global instructions (symlinked per-file to ~/.claude/rules/;
 │                          #   role-scope one with a `dotpickles_role:` marker, see .claude/rules/claude-config.md)
 │   ├── commit-signing.md
 │   ├── sandbox-paths.md
-│   ├── taskwarrior.md
+│   ├── skift.md           # skift is the backlog (home role)
 │   └── worktrees.md
 ├── CLAUDE.md              # Claude Code instructions (symlinked to ~/.claude/)
 └── README.md              # This file

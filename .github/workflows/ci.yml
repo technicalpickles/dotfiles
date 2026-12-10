@@ -51,3 +51,14 @@ jobs:
 
       - name: Run gh credential helper test
         run: ./scripts/test-gh-credential-helper.sh
+
+  taskwarrior-freeze-hook:
+    name: taskwarrior freeze hook denies writes, allows reads
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run taskwarrior freeze hook test
+        run: ./scripts/test-taskwarrior-freeze-hook.sh
