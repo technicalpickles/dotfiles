@@ -18,6 +18,9 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/crit-ts`: run a live [crit](https://crit.md) review reachable over Tailscale; gives each review a stable port, a `tailscale serve` entry and a matching `--public-url` (`crit-ts --ls`, `--gc`). Tailnet ACLs are the only access control, since crit has no network auth
 - `bin/yt-digest`: video transcript plus on-screen slide text into one `full_context.md` (`uv run --script`)
 - `bin/skift-import-taskwarrior`: one-shot `task export` to skift importer (stdlib Python). `--dry-run` (default) prints per-project counts and what could not be mapped, `--plan FILE` writes the JSON requests, `--apply --address URL` sends them and writes a uuid to `project#N` map file. Tests: `python3 scripts/test-skift-import-taskwarrior.py`
+- `bin/skift-tw-uuids`: one-shot, gives each imported node a resolved `taskwarrior: <uuid>` comment from the map file so `skift search <uuid>` finds it ([ADR 0072](../doc/adr/0072-skift-replaces-taskwarrior.md)). Idempotent, `--dry-run` reads only
+- `bin/skift-tw-dates`: one-shot, carries taskwarrior due/scheduled/wait onto imported nodes as `due:`/`scheduled:` labels and `until` holds. Dry run by default, `--apply` writes
+- `bin/skift-due`: read-only list of open nodes with `due:`/`scheduled:` labels, soonest first with overdue marked, plus holds whose `until YYYY-MM-DD` has passed
 
 ## Spotlight Management
 
