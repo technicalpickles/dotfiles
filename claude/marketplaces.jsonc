@@ -62,6 +62,15 @@
       "autoUpdate": true,
       "excludeRoles": ["work", "work-coder"],
     },
+    // skift (steading-ai/skift): the backlog's own plugin, with the skift
+    // and epic skills, the MCP server and session hooks (ADR 0072). The
+    // plugin is in "installPlugins" below. Home role only: skift is a
+    // personal service.
+    "skift": {
+      "repo": "steading-ai/skift",
+      "autoUpdate": true,
+      "excludeRoles": ["work", "work-coder", "container", "coi-host"],
+    },
     // pstack (michael-denyer's port of Lauren Tan's Cursor pstack). The plugin
     // is in "installPlugins" below.
     "pstack-claude": {
@@ -92,7 +101,7 @@
   // hand stays that way. The private role overlay
   // (~/.config/dotpickles/roles/$ROLE.jsonc) can add its own "installPlugins"
   // and "marketplaces" for anything Gusto-internal.
-  "installPlugins": ["pstack@pstack-claude"],
+  "installPlugins": ["pstack@pstack-claude", "skift@skift"],
 
   // Plugins to disable at user scope, keyed "<plugin>@<marketplace-key>" with
   // the roles that disable them. Applied by claude/configure-marketplaces.sh

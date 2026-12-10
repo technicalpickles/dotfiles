@@ -1,0 +1,20 @@
+{
+  // skift is the backlog (claude/rules/skift.md, ADR 0072). `skift admin`
+  // stays under the defaults: its --help prints the database URL with the
+  // password (steading-ai/skift#190).
+  "permissions": {
+    "allow": [
+      "Bash(skift:*)",
+      // MCP server from the upstream skift@skift plugin.
+      "mcp__plugin_skift_skift__*",
+      "Skill(skift:skift)",
+      "Skill(skift:epic)",
+    ],
+    "ask": ["Bash(skift admin:*)"],
+  },
+  "autoMode": {
+    "allow": [
+      "`skift` is the user's (Josh's) personal backlog in every repo and from any cwd on this machine (claude/rules/skift.md). Creating, commenting on, completing, dropping, holding, releasing and updating nodes and projects with the `skift` CLI or the skift MCP tools is routine wherever the session started, not External System Writes. `skift admin` stays under the defaults.",
+    ],
+  },
+}

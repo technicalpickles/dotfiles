@@ -155,7 +155,8 @@ disable_plugins() {
 }
 
 # Installs plugins listed in "installPlugins" (marketplaces.jsonc plus the
-# private overlay) at user scope. Install-only: a plugin already installed is
+# private overlay) at user scope, skipping a plugin whose marketplace's
+# "excludeRoles" names this role. Install-only: a plugin already installed is
 # left alone, so one disabled or pinned by hand sticks. Needs the marketplace
 # to be reachable; a failure is reported and skipped.
 install_plugins() {
@@ -172,7 +173,10 @@ install_plugins() {
     else
       echo "  - $plugin not installed: ${out##*: }"
     fi
-  done < <(load_manifest | jq -r '.installPlugins // [] | .[]')
+  done < <(load_manifest | jq -r --arg role "$ROLE" '
+    .marketplaces as $m
+    | .installPlugins // [] | .[]
+    | select((($m[split("@")[1]].excludeRoles) // []) | index($role) | not)')
 }
 
 configure_marketplaces
