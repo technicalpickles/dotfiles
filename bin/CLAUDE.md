@@ -17,6 +17,7 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgents, tools)
 - `bin/crit-ts`: run a live [crit](https://crit.md) review reachable over Tailscale; gives each review a stable port, a `tailscale serve` entry and a matching `--public-url` (`crit-ts --ls`, `--gc`). Tailnet ACLs are the only access control, since crit has no network auth
 - `bin/yt-digest`: video transcript plus on-screen slide text into one `full_context.md` (`uv run --script`)
+- `bin/skift-import-taskwarrior`: one-shot `task export` to skift importer (stdlib Python). `--dry-run` (default) prints per-project counts and what could not be mapped, `--plan FILE` writes the JSON requests, `--apply --address URL` sends them and writes a uuid to `project#N` map file. Tests: `python3 scripts/test-skift-import-taskwarrior.py`
 
 ## Spotlight Management
 
