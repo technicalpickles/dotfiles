@@ -176,6 +176,7 @@ Pricing.html
 config/mise/config.toml
 # home-role-only tool files, linked in by miseconfig.sh
 config/mise/conf.d/cursor-agent.toml
+config/mise/conf.d/skift.toml
 
 # fisher-managed functions
 config/fish/functions/br.fish
