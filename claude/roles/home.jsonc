@@ -182,10 +182,10 @@
         // drifted mid-session) has caused annotate/done calls to silently
         // land on unrelated tasks more than once.
         "matcher": "Bash",
-        "if": "Bash(task:*)",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(task:*)",
             "command": "jq -c '(.tool_input.command // \"\") as $c | ($c | test(\"\\\\btask\\\\s+([0-9]{1,6})\\\\s+(done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $risky | if $risky then ($c | capture(\"\\\\btask\\\\s+(?<id>[0-9]{1,6})\\\\s+(?<verb>done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $m | {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This mutates taskwarrior task \\($m.id) by its plain numeric ID (`\\($m.verb)`). Numeric IDs are reused as the pending list reorders -- if this ID was captured more than a couple of commands ago (or anything else touched taskwarrior in between), re-resolve it first: `task \\($m.id) info` (or re-grep by description) to confirm it still points at the task you mean. See the taskwarrior skill Durable references section.\"}} else {} end' 2>/dev/null || true",
           },
         ],
@@ -196,10 +196,10 @@
       // scripts/test-taskwarrior-freeze-hook.sh.
       {
         "matcher": "Bash",
-        "if": "Bash(task:*)",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(task:*)",
             "command": "~/.pickles/bin/claude-taskwarrior-freeze-hook",
           },
         ],
@@ -213,10 +213,10 @@
       // early, human-facing copy of the same gate, not the only one.
       {
         "matcher": "Bash",
-        "if": "Bash(just deploy-*)",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(just deploy-*)",
             "command": "~/.pickles/bin/claude-deploy-quiet-hook",
             "timeout": 45,
           },

@@ -148,6 +148,15 @@ link_rules() {
       rm "$rules_target/$name"
     fi
   done
+
+  # Drop links to rules that no longer exist in the source (a deleted or
+  # renamed rule file), so a retired rule stops loading.
+  for file in "$rules_target"/*.md; do
+    if [ -L "$file" ] && [ ! -e "$file" ] && [[ "$(readlink "$file")" == "$rules_source/"* ]]; then
+      echo "  - $(basename "$file") -> unlinked (source removed)"
+      rm "$file"
+    fi
+  done
 }
 
 setup_claude_directory
