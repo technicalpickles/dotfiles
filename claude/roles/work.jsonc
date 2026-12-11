@@ -18,6 +18,21 @@
     "GIT_SSH_COMMAND": "ssh",
   },
 
+  // The harness hides ~/.ssh from sandboxed commands (credential preset), so
+  // without these carve-outs sandboxed ssh never reads ~/.ssh/config, misses
+  // the agent-relay ProxyCommand, and dials port 22 (denied); signed commits
+  // also can't load the signing pubkey. Public key and config only, never the
+  // private key. See bean gt-lcqg, ADR 0055.
+  "sandbox": {
+    "filesystem": {
+      "allowRead": [
+        "~/.ssh/config",
+        "~/.ssh/config.d",
+        "~/.ssh/agents/work/id_ed25519.pub",
+      ],
+    },
+  },
+
   // Work-specific permissions
   "permissions": {
     "allow": [
