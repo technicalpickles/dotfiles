@@ -16,7 +16,6 @@ plugins = [
   "code-review@claude-plugins-official",
   "playground@claude-plugins-official",
 
-  # Superpowers meta/docs
-  "superpowers-developing-for-claude-code@superpowers-marketplace",
+  # Writing
   "elements-of-style@superpowers-marketplace",
 ]

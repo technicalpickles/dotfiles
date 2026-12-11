@@ -1,6 +1,6 @@
 ## Worktree Isolation: Prefer `wt` (worktrunk) Over EnterWorktree
 
-When a repo has `wt` on `PATH`, use it for worktree isolation instead of the built-in `EnterWorktree` tool. Treat this as the user's declared worktree preference (the `superpowers:using-git-worktrees` skill honors one without asking). Load the `git:git-worktrees` skill before you create or remove one: it has the create flags, the remove-after-merge rule, and the sandbox gotchas.
+When a repo has `wt` on `PATH`, use it for worktree isolation instead of the built-in `EnterWorktree` tool. Treat this as the user's declared worktree preference. Load the `git:git-worktrees` skill before you create or remove one: it has the create flags, the remove-after-merge rule, and the sandbox gotchas.
 
 **Why:** worktrunk has non-interactive flags and lifecycle hooks that `EnterWorktree` lacks, and puts worktrees at `<repo>/.claude/worktrees/<branch>`, inside the session's cwd ([ADR 0051](../../doc/adr/0051-nest-wt-worktrees-inside-the-repo.md)). The mechanics live in the skill so they cost context only when a session uses them.
 

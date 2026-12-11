@@ -71,3 +71,4 @@
 - [70. disable-fish-terminal-queries-for-claude-desktop-panel](0070-disable-fish-terminal-queries-for-claude-desktop-panel.md)
 - [71. share-ssh-connections-in-agent-sessions](0071-share-ssh-connections-in-agent-sessions.md)
 - [72. skift-replaces-taskwarrior](0072-skift-replaces-taskwarrior.md)
+- [73. remove-the-superpowers-plugin](0073-remove-the-superpowers-plugin.md)
