@@ -249,6 +249,10 @@ generate_settings() {
   sandbox_scalars=$(echo "$base_json" | jq '.sandbox // {} | del(.network.allowedDomains, .filesystem.allowWrite, .filesystem, .network) + (if .network then {network: (.network | del(.allowedDomains))} else {} end) | del(.network | nulls) | del(.filesystem | nulls)')
   sandbox_hosts=$(echo "$base_json" | jq '.sandbox.network.allowedDomains // []')
   sandbox_write_paths=$(echo "$base_json" | jq '.sandbox.filesystem.allowWrite // []')
+  # allowRead carves paths back out of the harness's default credential-hiding
+  # preset (~/.ssh, ~/.aws, ...). Concat-merged like allowWrite.
+  local sandbox_read_paths
+  sandbox_read_paths=$(echo "$base_json" | jq '.sandbox.filesystem.allowRead // []')
 
   # Extract auto mode classifier rules from base. These are plain-English
   # strings that Claude Code splices into the classifier's system prompt, so
@@ -301,6 +305,7 @@ generate_settings() {
     # Concat sandbox arrays
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.network.allowedDomains // []')" '. + $r')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $r')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $r')
 
     # Concat auto mode rules (role appends to base, never replaces it)
     merge_auto_mode "$role_json"
@@ -334,6 +339,7 @@ generate_settings() {
     # Concat sandbox arrays
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.network.allowedDomains // []')" '. + $s')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $s')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $s')
 
     # Concat auto mode rules
     merge_auto_mode "$stack_json"
@@ -388,6 +394,7 @@ generate_settings() {
 
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.network.allowedDomains // []')" '. + $o')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $o')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $o')
 
     merge_auto_mode "$overlay_json"
 
@@ -410,6 +417,7 @@ generate_settings() {
   merged_deny=$(echo "$merged_deny" | jq 'unique | sort')
   sandbox_hosts=$(echo "$sandbox_hosts" | jq 'unique | sort')
   sandbox_write_paths=$(echo "$sandbox_write_paths" | jq 'unique | sort')
+  sandbox_read_paths=$(echo "$sandbox_read_paths" | jq 'unique | sort')
 
   # Auto mode arrays are ORDER-SENSITIVE. Do NOT `sort` them the way the
   # permissions and sandbox arrays above are sorted.
@@ -551,12 +559,13 @@ generate_settings() {
     --argjson sandbox_scalars "$sandbox_scalars" \
     --argjson hosts "$sandbox_hosts" \
     --argjson write_paths "$sandbox_write_paths" \
+    --argjson read_paths "$sandbox_read_paths" \
     --argjson auto_mode "$auto_mode" \
     '. + {
       permissions: ($perm_scalars + {allow: $allow, ask: $ask, deny: $deny}),
       sandbox: ($sandbox_scalars + {
         network: ($sandbox_scalars.network // {} | . + {allowedDomains: $hosts}),
-        filesystem: {allowWrite: $write_paths}
+        filesystem: ({allowWrite: $write_paths} + (if ($read_paths | length) > 0 then {allowRead: $read_paths} else {} end))
       })
     }
     + (if ($auto_mode | length) > 0 then {autoMode: $auto_mode} else {} end)')
