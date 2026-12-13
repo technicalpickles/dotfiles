@@ -45,6 +45,8 @@ yq -p toml -o json '.plugin' "$MANIFEST" | jq -c '.[]' | while read -r entry; do
     fi
   elif [ -n "$local_path" ]; then
     expanded="${local_path/#\~/$HOME}"
+    # Relative paths resolve against config/herdr/ so vendored plugins work in any checkout.
+    case "$expanded" in /*) ;; *) expanded="$DIR/config/herdr/$expanded" ;; esac
     echo "  🔌 $id -> linking local $expanded"
     herdr plugin link "$expanded" || echo "  ⚠ $id -> link failed, skipping" >&2
   else

@@ -69,6 +69,14 @@ goto = "prefix+s"
 
 # pain-control: | and % split side-by-side, " splits stacked
 split_vertical = ["prefix+v", "prefix+|", "prefix+percent"]
+
+# herdr closes panes and tabs with no confirmation (ui.confirm_close covers
+# workspaces only; upstream declined it, herdrdev/herdr#173/#1589/#4989).
+# Unbind the built-ins and route the same keys through safe-close, which
+# asks only when something is running or it's the last tab. See
+# config/herdr/safe-close/README.md.
+close_pane = ""
+close_tab = ""
 split_horizontal = ["prefix+minus", "prefix+double_quote"]
 
 # pain-control binds both h and C-h for pane navigation
@@ -101,6 +109,18 @@ next_tab = ["prefix+n", "prefix+ctrl+n"]
 # and run any installed plugin's action. herdr 0.7 doesn't bind keys from a
 # plugin manifest, so this lives here. prefix+p is taken by previous_tab
 # above, so this rides alt like focus_agent and lazygit-style popups do.
+[[keys.command]]
+key = "prefix+x"
+type = "plugin_action"
+command = "tds.safe-close.close-pane"
+description = "Close pane (confirm if busy)"
+
+[[keys.command]]
+key = "prefix+shift+x"
+type = "plugin_action"
+command = "tds.safe-close.close-tab"
+description = "Close tab (confirm if busy)"
+
 [[keys.command]]
 key = "prefix+alt+p"
 type = "plugin_action"

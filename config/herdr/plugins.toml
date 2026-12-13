@@ -22,3 +22,9 @@ github = "devashish2203/herdr-worktrunk"
 id = "tds.keymap"
 github = "technicalpickles/herdr-keymap"
 ref = "fuzzy-search"
+
+# Vendored in this repo (config/herdr/safe-close). A relative `local` path
+# resolves against config/herdr/, so it works wherever dotfiles is checked out.
+[[plugin]]
+id = "tds.safe-close"
+local = "safe-close"
