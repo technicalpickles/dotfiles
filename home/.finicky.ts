@@ -57,6 +57,14 @@ const slackTeams: Record<string, string> = {
   gusto: 'T0250HMT7',
 };
 
+// Only message, channel, and file links go to the Slack app. Everything else on
+// slack.com (sign-in, SSO, /ssb/ redirects, magic links) has to reach the
+// browser: the desktop app's sign-in opens a browser URL and waits for it, so
+// bouncing that URL back to the app makes sign-in loop forever.
+const isSlackContentLink = (url: URL) =>
+  url.host.endsWith('.slack.com') &&
+  /^\/(archives|files)\//.test(url.pathname);
+
 // Example: Customize per hostname
 // const hostname = finicky.getSystemInfo().name;
 // if (hostname === 'your-macbook-name') {
@@ -92,8 +100,7 @@ const config: FinickyConfig = {
     {
       // Rewrite Slack URLs to deep links
       // @https://github.com/johnste/finicky/wiki/Configuration-ideas#open-slack-link-in-slack-app
-      match: (url: URL) =>
-        url.host.endsWith('.slack.com') && url.pathname !== '/',
+      match: isSlackContentLink,
       url: (url: URL) => {
         const subdomain = url.host.split('.')[0];
         const teamId = slackTeams[subdomain];
@@ -125,8 +132,7 @@ const config: FinickyConfig = {
           return `slack://file?team=${teamId}&id=${pathParts[2]}`;
         }
 
-        // Fallback - just open Slack to the team
-        return `slack://open?team=${teamId}`;
+        return url;
       },
     },
     {
@@ -160,7 +166,7 @@ const config: FinickyConfig = {
       browser: 'Slack',
     },
     {
-      match: '*.slack.com/*',
+      match: isSlackContentLink,
       browser: 'Slack',
     },
 
