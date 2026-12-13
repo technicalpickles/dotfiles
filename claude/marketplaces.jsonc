@@ -16,9 +16,9 @@
   // "marketplaces" and the suffix in a profile entry must match. The plugin names
   // come from each repo's .claude-plugin/marketplace.json "plugins[].name".
   "marketplaces": {
-    // obra/superpowers-marketplace stays for elements-of-style and
-    // superpowers-chrome. The superpowers plugin itself is gone (ADR 0073), and
-    // so is the 6.4.2 pin that kept autoUpdate off.
+    // obra/superpowers-marketplace stays for superpowers-chrome. The superpowers
+    // plugin itself is gone (ADR 0073), and so is the 6.4.2 pin that kept
+    // autoUpdate off.
     "superpowers-marketplace": {
       "repo": "obra/superpowers-marketplace",
       "autoUpdate": true,

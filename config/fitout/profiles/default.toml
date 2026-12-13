@@ -15,7 +15,4 @@ plugins = [
   "pr-review-toolkit@claude-plugins-official",
   "code-review@claude-plugins-official",
   "playground@claude-plugins-official",
-
-  # Writing
-  "elements-of-style@superpowers-marketplace",
 ]
