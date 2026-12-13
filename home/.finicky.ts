@@ -62,8 +62,7 @@ const slackTeams: Record<string, string> = {
 // browser: the desktop app's sign-in opens a browser URL and waits for it, so
 // bouncing that URL back to the app makes sign-in loop forever.
 const isSlackContentLink = (url: URL) =>
-  url.host.endsWith('.slack.com') &&
-  /^\/(archives|files)\//.test(url.pathname);
+  url.host.endsWith('.slack.com') && /^\/(archives|files)\//.test(url.pathname);
 
 // Example: Customize per hostname
 // const hostname = finicky.getSystemInfo().name;
