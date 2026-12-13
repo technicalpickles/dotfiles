@@ -46,7 +46,22 @@
     // interrupt, and isn't guaranteed to flag repo creation as needing a
     // human. Confirmed once: a `gh repo create ... --public` ran under
     // auto mode with no prompt at all before this rule existed.
-    "ask": ["Bash(gh repo create:*)"],
+    "ask": [
+      "Bash(gh repo create:*)",
+      // Ask beats the `gh api:*` allow; path-based, so reads prompt too.
+      "Bash(gh api *branches/*/protection*)",
+      "Bash(gh api *rulesets*)",
+      // GraphQL mutations carry no REST path; a query via `-f query=@file` or stdin hides the name.
+      "Bash(gh api graphql *BranchProtectionRule*)",
+      "Bash(gh api graphql *Ruleset*)",
+    ],
+  },
+
+  // The classifier soft-blocked `gh pr merge` as "Merge Without Review" (2 denials, Oct 2026). See ADR 0056.
+  "autoMode": {
+    "allow": [
+      "Bash(gh pr merge:*) — merging a PR is routine; required reviews and status checks enforced by branch protection are the gate, not the agent",
+    ],
   },
 
   // source: agent-safehouse

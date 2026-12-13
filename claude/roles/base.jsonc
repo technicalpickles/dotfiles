@@ -177,6 +177,10 @@
       "Bash(sudo apt-get:*)",
       "Bash(sudo yum:*)",
       "Bash(sudo dnf:*)",
+      // Claude's own settings file: a self-modification the auto classifier
+      // flags inconsistently ("Self-Modification" once, silent otherwise).
+      // Ask makes it deterministic. Edit rules cover Edit/Write/NotebookEdit.
+      "Edit(~/.claude/settings.json)",
     ],
     "deny": [
       "Bash(curl * | bash)",
