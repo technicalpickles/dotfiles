@@ -22,7 +22,6 @@ claude/
 │   ├── claude.jsonc       # Claude Code's own docs, plugin cache, cq
 │   ├── codebase-memory-mcp.jsonc # codebase-memory-mcp cache dir
 │   ├── colima.jsonc       # Colima container runtime
-│   ├── crit.jsonc         # crit code review tool (Tailscale remote-review pattern)
 │   ├── datadog.jsonc      # Datadog API hosts
 │   ├── docker.jsonc       # Docker container management
 │   ├── docs.jsonc         # Reference documentation sites
