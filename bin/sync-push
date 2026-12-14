@@ -2,7 +2,7 @@
 # sync-push [remote=origin] [branch=current]: fetch, merge the remote branch in
 # if it moved, push, retry if another pusher wins the race.
 # Success prints only `pushed <your HEAD sha> to <remote>/<branch>`, never the
-# merge SHA: agents narrate any SHA mismatch (push-narration-eval, pickleton).
+# merge SHA: agents notice a SHA that isn't theirs and narrate the merge.
 # Never rebases or force-pushes. Exits nonzero on a merge conflict (merge
 # aborted) or any push failure other than the remote having moved.
 # Env: SYNC_PUSH_ATTEMPTS (default 3)
