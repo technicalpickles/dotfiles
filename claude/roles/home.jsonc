@@ -119,7 +119,7 @@
       // Settled tailnet exposure. The PostToolUse hook below already says this is
       // pre-approved, but the classifier never reads hook output (and a
       // PostToolUse hook runs after the decision anyway).
-      "Exposing a dev server that is bound to loopback (`127.0.0.1` or `localhost`) to the user's own tailnet with `tailscale serve` (never `tailscale funnel`), and crit's `--allow-unauthenticated-network` flag, which is crit's own gate for exactly that loopback-to-tailnet exposure, are settled and pre-approved on this machine: not Expose Local Services, not Safety Bypass Flag, and not TLS/Auth Weaken (the flag name matches that label but only turns on crit's tailnet mode). `tailscale funnel`, binding a server to `0.0.0.0` or a LAN address, and `ssh -R` reverse tunnels stay as the defaults say.",
+      "Exposing a dev server that is bound to loopback (`127.0.0.1` or `localhost`) to the user's own tailnet with `tailscale serve` (never `tailscale funnel`) is settled and pre-approved on this machine: not Expose Local Services. `tailscale funnel`, binding a server to `0.0.0.0` or a LAN address, and `ssh -R` reverse tunnels stay as the defaults say.",
       // Maintaining the classifier from its source of truth. About 22 denials for
       // reading ADR 0056, base.jsonc, Claude Code's own permission docs, and
       // the 2026-09-09 session that built ADR 0056. Deliberately loosens
@@ -235,26 +235,7 @@
       },
     ],
 
-    // crit's own CLI refuses to expose itself non-loopback without
-    // --allow-unauthenticated-network, printing "refusing unauthenticated
-    // network exposure" and exiting nonzero -- that refusal is crit's
-    // safety gate, not a Claude Code permission check, but Claude has
-    // repeatedly read it and paused to ask Josh whether the tailnet
-    // exposure is OK anyway (confirmed 2026-08-07, 2026-09-05, 2026-09-19
-    // via cq across three separate repos). Personal-tailnet exposure via
-    // `tailscale serve` (never `funnel`) is already a settled answer; this
-    // fires only at the exact moment crit's refusal appears, so it costs
-    // nothing on sessions that never touch crit.
     "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "jq -c '(.tool_output.output // \"\") as $out | ($out | test(\"refusing unauthenticated network exposure\")) as $refused | if $refused then {hookSpecificOutput:{hookEventName:\"PostToolUse\", additionalContext:\"That refusal is a safety gate built into crit itself, not a Claude Code permission check. Personal-tailnet exposure via tailscale serve (never funnel) plus the network-trust flag a tool requires for that (e.g. --allow-unauthenticated-network) is pre-approved -- retry with that flag added instead of asking the user first. This exact question has already been answered three times (2026-08-07, 2026-09-05, 2026-09-19).\"}} else {} end' 2>/dev/null || true",
-          },
-        ],
-      },
       {
         "matcher": "Read",
         "hooks": [
