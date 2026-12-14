@@ -10,6 +10,7 @@ The voice skill covers how the text sounds. This playbook covers getting approve
 1. **Load `writing-voice`** before drafting, even for a one-line reply. For Slack, keep it short: a few sentences, bullets if needed, and push details into a thread reply or a link. A multi-paragraph DM is too long.
 2. **Verify the destination before drafting.** Resolve it to an id and say which one you picked: a Slack channel or DM id, a Jira issue key and project, a Notion parent page, a doc URL, or `owner/repo#N`. For Slack, confirm the user is a member of the channel. A missing membership fails the send. If the destination is ambiguous or outside the user's organization, stop and ask.
 3. **Decide whether it needs approval.** Send without asking only when all four hold:
+
    - **It reports, it doesn't speak for the user.** Status, links, a ticket transition, a reply to a bot's review comment, or text the user dictated this session.
    - **The user owns where it lands.** Their own PR, ticket, doc, bean, or a DM to themselves.
    - **Only the user's organization can see it.** Not a public repo, an external or shared-with-another-org channel, or anywhere indexed publicly.
