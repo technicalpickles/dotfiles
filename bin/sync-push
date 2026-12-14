@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
-# sync-push: fetch, merge the remote branch in if it moved, push. Retries when
-# another pusher wins the race. Prints only the end state on success; a
-# rejected-then-merged push is routine and not worth reporting.
-#
-# usage: sync-push [remote] [branch]
-#   remote  defaults to origin
-#   branch  defaults to the current branch
-#
-# Never rebases or force-pushes (merge, don't rewrite). Stops and says so when
-# the merge conflicts (merge is aborted, tree left as it was) or when the push
-# fails for any reason other than the remote having moved.
-#
+# sync-push [remote=origin] [branch=current]: fetch, merge the remote branch in
+# if it moved, push, retry if another pusher wins the race.
+# Success prints only `pushed <your HEAD sha> to <remote>/<branch>`, never the
+# merge SHA: agents narrate any SHA mismatch (push-narration-eval, pickleton).
+# Never rebases or force-pushes. Exits nonzero on a merge conflict (merge
+# aborted) or any push failure other than the remote having moved.
 # Env: SYNC_PUSH_ATTEMPTS (default 3)
 set -uo pipefail
 
