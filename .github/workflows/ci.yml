@@ -18,8 +18,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22.23.4'
-          cache: 'npm'
+          node-version: "22.23.4"
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
@@ -62,3 +62,17 @@ jobs:
 
       - name: Run taskwarrior freeze hook test
         run: ./scripts/test-taskwarrior-freeze-hook.sh
+
+  claude-headless:
+    name: claude-headless runs a nested claude in a clean env
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install tmux
+        run: sudo apt-get install -y tmux
+
+      - name: Run claude-headless test
+        run: ./scripts/test-claude-headless.sh

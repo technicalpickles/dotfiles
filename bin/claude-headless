@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Run a nested `claude` (headless runs, plugin e2e checks) from an agent's Bash,
+# in a detached tmux session with a clean environment, and print its output.
+#
+#   claude-headless <claude args...>      e.g. claude-headless -p "hi" --plugin-dir plugins/foo
+#
+# A nested claude started straight from an agent session inherits its sandbox
+# and env, then fails ("sandbox_apply: Operation not permitted") or cannot write
+# its plugin data and cache dirs. This starts it from a clean `env -i` inside
+# its own tmux server (-L, so it never touches an attached terminal), writes
+# output to a file, and prints it with the exit code.
+#
+# Run this with the agent sandbox off: a tmux server started inside the sandbox
+# is still sandboxed. It refuses, with that message, when it can't write outside
+# the sandbox's allow list.
+#
+# CLAUDE_HEADLESS_BIN overrides the claude binary (used by the tests).
+# CLAUDE_HEADLESS_TIMEOUT is the wait in seconds (default 600).
+set -euo pipefail
+
+if [ $# -eq 0 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+  sed -n '2,17p' "${BASH_SOURCE[0]}" >&2
+  exit 2
+fi
+
+probe="$HOME/.cache/claude-headless.probe"
+mkdir -p "$HOME/.cache" 2>/dev/null || true
+if ! { : 2>/dev/null >"$probe"; } 2>/dev/null; then
+  echo "claude-headless: cannot write outside the sandbox. Re-run this command with the sandbox off (dangerouslyDisableSandbox)." >&2
+  exit 3
+fi
+/bin/rm -f "$probe"
+
+claude_bin="${CLAUDE_HEADLESS_BIN:-$(command -v claude)}"
+workdir="$(mktemp -d "${TMPDIR:-/tmp}/claude-headless.XXXXXX")"
+session="claude-headless-$$"
+quoted_args="$(printf '%q ' "$@")"
+
+cat >"$workdir/run.sh" <<EOF
+#!/bin/bash
+cd $(printf '%q' "$PWD") || exit 1
+$(printf '%q' "$claude_bin") $quoted_args >$(printf '%q' "$workdir/out") 2>&1 </dev/null
+echo \$? >$(printf '%q' "$workdir/exit")
+EOF
+
+env -i HOME="$HOME" PATH="$PATH" USER="${USER:-$(id -un)}" TERM=xterm-256color \
+  tmux -L claude-headless new-session -d -s "$session" bash "$workdir/run.sh"
+
+for _ in $(seq 1 "${CLAUDE_HEADLESS_TIMEOUT:-600}"); do
+  [ -f "$workdir/exit" ] && break
+  sleep 1
+done
+
+if [ ! -f "$workdir/exit" ]; then
+  tmux -L claude-headless kill-session -t "$session" 2>/dev/null || true
+  echo "claude-headless: timed out. Partial output is in $workdir/out" >&2
+  exit 124
+fi
+
+cat "$workdir/out"
+rc="$(cat "$workdir/exit")"
+tmux -L claude-headless kill-session -t "$session" 2>/dev/null || true
+/bin/rm -rf "$workdir"
+exit "$rc"
