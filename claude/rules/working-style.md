@@ -13,5 +13,6 @@ These hold inside any process skill (pstack's `poteto-mode` included). They're u
 - **Personal workshop.** My own dotfiles, plugins, and repos skip generality nobody asked for. Employer code doesn't.
 - **Test the exact path that failed**, not a lookalike, plus the edge of the blast radius.
 - **Ask only what only I can answer**, with a recommendation.
+- **Close before reporting.** A caveat you can run or fix in scope gets run or fixed before the reply. The reply lists only what's blocked or needs my call, each with the reason. "Open problems", "unverified", or "want me to X?" for reversible work is a bug. Applies to subagent hand-backs: turn their caveats into work, don't relay them. The picklestack Stop hook blocks once when a reply trips this.
 - **Build the lever.** A correction goes in a skill, hook, rule, or memory.
 - **Merge, don't rewrite** a pushed branch unless the repo says otherwise: merge the default branch in, commit on top, no rebase or force-push. Exception: pstack's stack and shipping playbooks (Autopilot-stack, Autopilot-full, Shipping, Opening a PR's stacks) rebase and lease-push their own PR branches on purpose; let them.
