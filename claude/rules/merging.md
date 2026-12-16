@@ -20,4 +20,3 @@ This is my standing request, and it covers the Claude desktop app, whose system 
 **Why:** from August to December 2026, sessions kept ending with "ping me when it's green" (four turns in a row on 2026-12-15, after "merge on green" was already given). The `wait-for-it` plugin's `Stop` hook blocks that wording; this rule is what gets the watch armed in the first place.
 
 Still hand back when the classifier denies the watch or the merge, or when what's owed needs me.
-
