@@ -14,7 +14,7 @@
 
 [cship]
 lines = [
-  "$cship.model $cship.effort $cship.context_bar $cship.context_window.used_tokens $cship.cost",
+  "$cship.model $cship.effort $cship.context_bar $cship.context_window.used_tokens $cship.cost $cship.session_id",
   "$directory$git_branch$git_status",
 ]
 
