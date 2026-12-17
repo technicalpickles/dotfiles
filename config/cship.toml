@@ -7,13 +7,15 @@
 # usage_limits is left out on purpose: cship falls back to an OAuth API call with
 # the stored Claude credentials when stdin has no rate_limits.
 #
-# git_branch / git_status are Starship passthrough, so they follow
-# config/starship.toml and run a git status each refresh.
+# directory / git_branch / git_status are Starship passthrough, so they follow
+# config/starship.toml and run a git status each refresh. That config draws them as
+# one powerline chain (each segment's cap blends into the next), so keep this exact
+# order with no spaces between them; reversed or spaced they render as broken pills.
 
 [cship]
 lines = [
   "$cship.model $cship.effort $cship.context_bar $cship.context_window.used_tokens $cship.cost",
-  "$git_branch $git_status $directory",
+  "$directory$git_branch$git_status",
 ]
 
 [cship.model]
