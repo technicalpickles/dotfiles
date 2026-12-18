@@ -453,6 +453,16 @@
       "content": {
         "mod": "pickleton-names"
       }
+    },
+    {
+      "id": "herdr-nvim-palette-host",
+      "type": "block",
+      "size": {
+        "px": 0
+      },
+      "content": {
+        "mod": "herdr-nvim-palette"
+      }
     }
   ],
   "background": "chrome",

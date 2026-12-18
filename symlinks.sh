@@ -55,6 +55,12 @@ mkdir -p "$HOME/.config/herdr-app/layouts"
 for layout in config/herdr-app/layouts/*.json; do
   link "$layout" "$HOME/.config/herdr-app/layouts/$(basename "$layout")"
 done
+# Mods we own (config/herdr-app/mods/<name>), one symlink each: shipped mods
+# share ~/.config/herdr-app/mods and the app rewrites them on update.
+mkdir -p "$HOME/.config/herdr-app/mods"
+for mod in config/herdr-app/mods/*/; do
+  link "${mod%/}" "$HOME/.config/herdr-app/mods/$(basename "$mod")"
+done
 # Seed the theme without owning settings.json: only when none is set, so a
 # later pick from the app's theme menu sticks.
 herdr_app_settings="$HOME/.config/herdr-app/settings.json"

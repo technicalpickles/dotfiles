@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Usage: herdr-lab-core-config on <config.toml> | off | show
+#
+# Give the lab core its own herdr-core config.toml. hc reads one file,
+# $XDG_CONFIG_HOME/herdr-core/config.toml, for every core; HC_SESSION only keeps state apart.
+# `on` builds a ~/.config of symlinks to every real entry except herdr-core, which is a private
+# dir holding a link to <config.toml> and links to the real templates. `herdr-lab` exports
+# XDG_CONFIG_HOME to it while it exists, so the lab core and its terminals see the same mise,
+# gh, fish and claude config, and only the core config differs. hc reads config.toml live;
+# restart the lab core (`herdr-lab down`, `herdr-lab up`) after `on` or `off` so every terminal agrees.
+set -euo pipefail
+shopt -s nullglob dotglob
+
+root="${HERDR_LAB_DIR:-$HOME/.local/state/herdr-lab}"
+farm="$root/xdg-config"
+real="$HOME/.config"
+
+case "${1:-show}" in
+  on)
+    [ -f "${2:-}" ] || { sed -n 2p "$0" >&2; exit 2; }
+    conf="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+    rm -rf "$farm"
+    mkdir -p "$farm/herdr-core"
+    for e in "$real"/*; do
+      [ "$(basename "$e")" = herdr-core ] || ln -s "$e" "$farm/"
+    done
+    for e in "$real"/herdr-core/*; do
+      [ "$(basename "$e")" = config.toml ] || ln -s "$e" "$farm/herdr-core/"
+    done
+    ln -s "$conf" "$farm/herdr-core/config.toml"
+    echo "$farm"
+    ;;
+  off) rm -rf "$farm" ;;
+  show)
+    if [ -d "$farm" ]; then cat "$farm/herdr-core/config.toml"; else echo "off: the lab core reads $real/herdr-core/config.toml"; fi
+    ;;
+  *) sed -n 2p "$0" >&2; exit 2 ;;
+esac

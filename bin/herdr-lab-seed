@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Usage: herdr-lab-seed   (lab must be up; fills it with fake agents reporting OSC 7501)
+set -euo pipefail
+lab=herdr-lab
+
+rows=(
+  "api|Main branch update and push|working"
+  "web|Review the open thread|working"
+  "web|Enqueuer follow-ups|working"
+  "docs|Survey orientation|done"
+  "api|Compare key options|done"
+  "app|Two-line title display|blocked"
+  "tools|Voice plugin|idle"
+  "payroll|Fix flaky spec|idle"
+)
+
+# A program named claude gets the Claude icon. OSC 7501 needs a beat after start, and `app=` isn't read.
+bin="${TMPDIR:-/tmp}/herdr-lab-bin"
+mkdir -p "$bin"
+ln -sf "$(command -v sleep)" "$bin/claude"
+
+for id in $("$lab" ls | jq -r '.spaces[1:][].id'); do "$lab" do space.close "$(jq -nc --arg i "$id" '{id:$i, confirmed:true}')" >/dev/null; done
+
+for r in "${rows[@]}"; do
+  IFS='|' read -r space title state <<<"$r"
+  cmd="printf '\\033]0;%s\\007' \"$title\"; sleep 1; printf '\\033]7501;state=$state\\033\\\\'; exec $bin/claude 100000"
+  "$lab" do space.new "$(jq -nc --arg n "$space" --arg c "$cmd" '{name:$n, argv:["sh","-c",$c], focus:false}')" >/dev/null
+done
+"$lab" status | jq -c '{space, errors}'
