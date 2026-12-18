@@ -43,6 +43,7 @@ Spotlight stays enabled (Alfred needs it) with specific directories excluded. Se
 - `bin/claude-permissions`: query permissions across all Claude Code config locations
 - `bin/claude-deploy-quiet-hook`: PreToolUse hook on `just deploy-*` (wired in `claude/roles/home.jsonc`); returns `ask` when a Brent session was active in the last 5 minutes so auto mode prompts before restarting; `HOMELAB_DEPLOY_EVEN_IF_BUSY=1` in the command skips the check, and an unreachable host comes back as context, never a block (picklehome ADR 0003)
 - `bin/claude-taskwarrior-freeze-hook`: PreToolUse hook on `task` (wired in `claude/roles/home.jsonc`); denies taskwarrior write subcommands now that skift is the backlog, lets reads and `task sync` through (ADR 0072). Tests: `scripts/test-taskwarrior-freeze-hook.sh`
+- `bin/sync-push [remote] [branch]`: fetch, merge the remote branch in if it moved, push, retry on a race. Prints only `pushed <sha> to <remote>/<branch>`, so a routine reject-merge-push doesn't show up as news. Never rebases or force-pushes; aborts and exits nonzero on a merge conflict
 - `bin/claude-with`: run Claude with a named, isolated `CLAUDE_CONFIG_DIR`
 - `bin/claude-headless`: run a nested `claude` in a detached tmux with a clean `env -i`; needs the sandbox off (exit 3 if not). Tests: `scripts/test-claude-headless.sh`; rule: `claude/rules/nested-claude.md`
 - `bin/ccusage-refresh`: refresh the ccusage cache (LaunchAgent, every 5 min)

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# sync-push [remote=origin] [branch=current]: fetch, merge the remote branch in
+# if it moved, push, retry if another pusher wins the race.
+# Success prints only `pushed <your HEAD sha> to <remote>/<branch>`, never the
+# merge SHA: agents notice a SHA that isn't theirs and narrate the merge.
+# Never rebases or force-pushes. Exits nonzero on a merge conflict (merge
+# aborted) or any push failure other than the remote having moved.
+# Env: SYNC_PUSH_ATTEMPTS (default 3)
+set -uo pipefail
+
+remote=${1:-origin}
+branch=${2:-$(git branch --show-current)}
+attempts=${SYNC_PUSH_ATTEMPTS:-3}
+
+if [ -z "$branch" ]; then
+  echo "sync-push: detached HEAD, name a branch" >&2
+  exit 2
+fi
+
+log=$(mktemp "${TMPDIR:-/tmp}/sync-push.XXXXXX")
+trap 'rm -f "$log"' EXIT
+
+fail() {
+  echo "sync-push: $1" >&2
+  [ -s "$log" ] && cat "$log" >&2
+  exit "${2:-1}"
+}
+
+mine=$(git rev-parse --short HEAD)
+for ((i = 1; i <= attempts; i++)); do
+  git fetch -q "$remote" "$branch" >"$log" 2>&1 || {
+    # A branch that doesn't exist on the remote yet is a first push.
+    git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null 2>&1 &&
+      fail "fetch $remote $branch failed"
+  }
+
+  if git rev-parse -q --verify "refs/remotes/$remote/$branch" >/dev/null &&
+    ! git merge-base --is-ancestor "$remote/$branch" HEAD; then
+    if ! git merge -q --no-edit "$remote/$branch" >"$log" 2>&1; then
+      git merge --abort >/dev/null 2>&1
+      fail "merging $remote/$branch into $branch conflicted; merge aborted, nothing pushed"
+    fi
+  fi
+
+  if git push -q "$remote" "$branch" >"$log" 2>&1; then
+    echo "pushed $mine to $remote/$branch"
+    exit 0
+  fi
+
+  grep -qE 'fetch first|non-fast-forward|\[rejected\]|failed to update ref|cannot lock ref' "$log" ||
+    fail "push to $remote $branch failed"
+done
+
+fail "push to $remote $branch still racing after $attempts attempts"
