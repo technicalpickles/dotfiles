@@ -12,6 +12,7 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/cbm-reindex`: hourly codebase-memory-mcp reindex of each repo's default checkout (LaunchAgent `com.technicalpickles.cbm-reindex`)
 - `bin/cbm-sweep`: by-hand overnight diagnostic index of the same corpus, with per-repo timeouts and failure captures. Run outside the sandbox
 - `bin/cbm-sweep-report`: summarize a `cbm-sweep` run
+- `bin/herdr-lab`: an isolated herdr-app window and core for trying mods, layouts and core config without touching the real window (`up --local`, `do`, `shot`, `log-scan`, `check <mod dir>`). Needs the sandbox off. `bin/herdr-lab-core-config` gives the lab core its own `config.toml`; `bin/herdr-lab-seed` fills it with fake agents. Skill: `.claude/skills/verify-herdr-behavior` (pickleton's `verify-pickleton-herdr-behavior` builds on it)
 - `bin/safari-reading-list`: export Safari's Reading List (needs Full Disk Access for the terminal)
 - `bin/task-sync-status`: last result of the `com.technicalpickles.task-sync` LaunchAgent
 - `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgents, tools)
