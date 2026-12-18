@@ -40,8 +40,11 @@ link_mods_in() {
 
 log_scan() {
   local pattern="${1:-.}" lines
-  lines="$(sed $'s/\033\\[[0-9;]*m//g' "$root/app.log" 2>/dev/null | grep -E 'WARN|ERROR' | grep -E -- "$pattern" || true)"
-  [ -z "$lines" ] || { printf '%s\n' "$lines"; return 1; }
+  lines="$(sed $'s/\033\\[[0-9;]*m//g' "$root/app.log" 2> /dev/null | grep -E 'WARN|ERROR' | grep -E -- "$pattern" || true)"
+  [ -z "$lines" ] || {
+    printf '%s\n' "$lines"
+    return 1
+  }
 }
 
 cmd="${1:-status}"
@@ -52,24 +55,30 @@ case "$cmd" in
     [ "${1:-}" = "--local" ] && machines=""
     mkdir -p "$HERDR_APP_HOME/mods"
     [ "${#mod_dirs[@]}" -eq 0 ] || link_mods_in "${mod_dirs[@]}"
-    hc server status >/dev/null 2>&1 || hc server start
+    hc server status > /dev/null 2>&1 || hc server start
     for m in $machines; do
-      hc machine ls --json | jq -e --arg m "$m" '.machines[] | select(.name == $m)' >/dev/null \
+      hc machine ls --json | jq -e --arg m "$m" '.machines[] | select(.name == $m)' > /dev/null \
         || hc machine add --via "coder ssh $m" --name "$m" --session "$session" --install
     done
-    if ! herdr-app status >/dev/null 2>&1; then
+    if ! herdr-app status > /dev/null 2>&1; then
       # Skip the first-run welcome: it's a modal that swallows overlay commands.
       shared="$HERDR_APP_HOME/shared.json"
-      [ -s "$shared" ] || echo '{}' >"$shared"
-      jq '. + {"frame.welcomed": "finished"}' "$shared" >"$shared.tmp" && mv "$shared.tmp" "$shared"
-      nohup herdr-app >"$root/app.log" 2>&1 &
-      for _ in $(seq 1 60); do herdr-app status >/dev/null 2>&1 && break; sleep 0.5; done
+      [ -s "$shared" ] || echo '{}' > "$shared"
+      jq '. + {"frame.welcomed": "finished"}' "$shared" > "$shared.tmp" && mv "$shared.tmp" "$shared"
+      nohup herdr-app > "$root/app.log" 2>&1 &
+      for _ in $(seq 1 60); do
+        herdr-app status > /dev/null 2>&1 && break
+        sleep 0.5
+      done
     fi
     herdr-app status | jq -c '{space, errors}'
     ;;
   down)
-    herdr-app do app.quit >/dev/null 2>&1 || true
-    for _ in $(seq 1 20); do herdr-app status >/dev/null 2>&1 || break; sleep 0.5; done
+    herdr-app do app.quit > /dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+      herdr-app status > /dev/null 2>&1 || break
+      sleep 0.5
+    done
     hc server stop || true
     ;;
   status) herdr-app status ;;
@@ -79,24 +88,43 @@ case "$cmd" in
   hc) hc "$@" ;;
   log-scan) log_scan "$@" ;;
   check)
-    [ "$#" -gt 0 ] || { sed -n 3,4p "$0" >&2; exit 2; }
+    [ "$#" -gt 0 ] || {
+      sed -n 3,4p "$0" >&2
+      exit 2
+    }
     fails=0
     names=()
     for dir in "$@"; do
       name="$(basename "${dir%/}")"
       names+=("$name")
-      if herdr-app check "${dir%/}" >/dev/null 2>&1; then echo "ok    herdr-app check $name"; else echo "FAIL  herdr-app check $name"; fails=$((fails + 1)); fi
+      if herdr-app check "${dir%/}" > /dev/null 2>&1; then echo "ok    herdr-app check $name"; else
+        echo "FAIL  herdr-app check $name"
+        fails=$((fails + 1))
+      fi
     done
-    "$0" down >/dev/null 2>&1 || true
+    "$0" down > /dev/null 2>&1 || true
     mkdir -p "$HERDR_APP_HOME/mods"
     for dir in "$@"; do link_mod "$(cd "$dir" && pwd)"; done
-    "$0" up --local >/dev/null 2>&1 || { echo "FAIL  lab up"; exit 1; }
-    for name in "${names[@]}"; do herdr-app do mod.open "$(jq -nc --arg n "$name" '{name:$n}')" >/dev/null 2>&1 || true; done
+    "$0" up --local > /dev/null 2>&1 || {
+      echo "FAIL  lab up"
+      exit 1
+    }
+    for name in "${names[@]}"; do herdr-app do mod.open "$(jq -nc --arg n "$name" '{name:$n}')" > /dev/null 2>&1 || true; done
     sleep 2
-    pattern="$(IFS='|'; echo "${names[*]}")"
-    if scan="$(log_scan "$pattern")"; then echo "ok    app.log: no WARN or ERROR naming $pattern"; else echo "FAIL  app.log:"; echo "$scan" | sed 's/^/        /'; fails=$((fails + 1)); fi
-    "$0" down >/dev/null 2>&1 || true
+    pattern="$(
+      IFS='|'
+      echo "${names[*]}"
+    )"
+    if scan="$(log_scan "$pattern")"; then echo "ok    app.log: no WARN or ERROR naming $pattern"; else
+      echo "FAIL  app.log:"
+      echo "$scan" | sed 's/^/        /'
+      fails=$((fails + 1))
+    fi
+    "$0" down > /dev/null 2>&1 || true
     [ "$fails" -eq 0 ]
     ;;
-  *) sed -n 2,4p "$0" >&2; exit 2 ;;
+  *)
+    sed -n 2,4p "$0" >&2
+    exit 2
+    ;;
 esac

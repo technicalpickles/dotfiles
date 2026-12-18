@@ -46,12 +46,7 @@
                   "color": "border"
                 },
                 "corners": {
-                  "radii": [
-                    11,
-                    11,
-                    11,
-                    11
-                  ],
+                  "radii": [11, 11, 11, 11],
                   "outside": "chrome"
                 }
               }
@@ -60,12 +55,7 @@
           "panel": {
             "background": "background",
             "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
+              "radii": [11, 11, 11, 11],
               "outside": "chrome"
             },
             "padding": 0
@@ -88,12 +78,7 @@
                   "color": "border"
                 },
                 "corners": {
-                  "radii": [
-                    11,
-                    11,
-                    11,
-                    11
-                  ],
+                  "radii": [11, 11, 11, 11],
                   "outside": "chrome"
                 }
               }
@@ -102,12 +87,7 @@
           "panel": {
             "background": "background",
             "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
+              "radii": [11, 11, 11, 11],
               "outside": "chrome"
             },
             "padding": 0
@@ -130,12 +110,7 @@
                   "color": "border"
                 },
                 "corners": {
-                  "radii": [
-                    11,
-                    11,
-                    11,
-                    11
-                  ],
+                  "radii": [11, 11, 11, 11],
                   "outside": "chrome"
                 }
               }
@@ -144,12 +119,7 @@
           "panel": {
             "background": "background",
             "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
+              "radii": [11, 11, 11, 11],
               "outside": "chrome"
             },
             "padding": 0
@@ -401,20 +371,12 @@
                   "min": 280,
                   "max": 900,
                   "hidden": true,
-                  "padding": [
-                    1,
-                    0
-                  ]
+                  "padding": [1, 0]
                 }
               ],
               "background": "background",
               "corners": {
-                "radii": [
-                  11,
-                  11,
-                  11,
-                  11
-                ],
+                "radii": [11, 11, 11, 11],
                 "outside": "chrome"
               },
               "divider": {
@@ -466,15 +428,9 @@
     }
   ],
   "background": "chrome",
-  "terminal_padding": [
-    6,
-    18
-  ],
+  "terminal_padding": [6, 18],
   "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
-  ],
+  "traffic_lights": [12, 16],
   "preview": "mods/sheet-tabs/preview.svg",
   "floating": [
     {

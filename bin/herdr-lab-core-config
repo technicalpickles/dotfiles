@@ -17,7 +17,10 @@ real="$HOME/.config"
 
 case "${1:-show}" in
   on)
-    [ -f "${2:-}" ] || { sed -n 2p "$0" >&2; exit 2; }
+    [ -f "${2:-}" ] || {
+      sed -n 2p "$0" >&2
+      exit 2
+    }
     conf="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
     rm -rf "$farm"
     mkdir -p "$farm/herdr-core"
@@ -34,5 +37,8 @@ case "${1:-show}" in
   show)
     if [ -d "$farm" ]; then cat "$farm/herdr-core/config.toml"; else echo "off: the lab core reads $real/herdr-core/config.toml"; fi
     ;;
-  *) sed -n 2p "$0" >&2; exit 2 ;;
+  *)
+    sed -n 2p "$0" >&2
+    exit 2
+    ;;
 esac
