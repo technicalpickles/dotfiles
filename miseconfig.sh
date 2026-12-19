@@ -34,17 +34,29 @@ else
   echo "📦 mise config.toml already exists"
 fi
 
-# Home-role-only tools live in config/mise/home/ and get linked into conf.d/
-# (gitignored) so mise picks them up. Elsewhere, drop a stale link left over
-# from a role change.
-for tool_file in "$DIR"/config/mise/home/*.toml; do
-  [ -f "$tool_file" ] || continue
-  link_path="$DIR/config/mise/conf.d/$(basename "$tool_file")"
-  if running_home_role; then
-    echo "📦 linking home-role mise tools: $(basename "$tool_file")"
-    ln -sfn "../home/$(basename "$tool_file")" "$link_path"
-  elif [ -L "$link_path" ]; then
-    echo "📦 removing home-only mise tools link: $(basename "$tool_file")"
-    rm "$link_path"
-  fi
-done
+# Role-gated tool files live in config/mise/<set>/ and get linked into conf.d/
+# (gitignored) so mise picks them up. Where a set doesn't apply, drop a stale
+# link left over from a role change.
+#   home/        home role only
+#   not-remote/  every role except claude-code-remote (no 1Password there)
+link_tool_set() {
+  local set_name="$1" applies="$2" tool_file link_path
+  for tool_file in "$DIR"/config/mise/"$set_name"/*.toml; do
+    [ -f "$tool_file" ] || continue
+    link_path="$DIR/config/mise/conf.d/$(basename "$tool_file")"
+    if "$applies"; then
+      echo "📦 linking $set_name mise tools: $(basename "$tool_file")"
+      ln -sfn "../$set_name/$(basename "$tool_file")" "$link_path"
+    elif [ -L "$link_path" ]; then
+      echo "📦 removing $set_name mise tools link: $(basename "$tool_file")"
+      rm "$link_path"
+    fi
+  done
+}
+
+running_not_claude_code_remote_role() {
+  ! running_claude_code_remote_role
+}
+
+link_tool_set home running_home_role
+link_tool_set not-remote running_not_claude_code_remote_role
