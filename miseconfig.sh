@@ -38,7 +38,7 @@ fi
 # (gitignored) so mise picks them up. Where a set doesn't apply, drop a stale
 # link left over from a role change.
 #   home/        home role only
-#   not-remote/  every role except claude-code-remote (no 1Password there)
+#   macos/       macOS only (the 1Password app, and so `op`, lives there)
 link_tool_set() {
   local set_name="$1" applies="$2" tool_file link_path
   for tool_file in "$DIR"/config/mise/"$set_name"/*.toml; do
@@ -54,9 +54,5 @@ link_tool_set() {
   done
 }
 
-running_not_claude_code_remote_role() {
-  ! running_claude_code_remote_role
-}
-
 link_tool_set home running_home_role
-link_tool_set not-remote running_not_claude_code_remote_role
+link_tool_set macos running_macos

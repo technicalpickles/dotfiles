@@ -13,10 +13,6 @@ running_home_role() {
   [ "${DOTPICKLES_ROLE:-home}" = "home" ]
 }
 
-running_claude_code_remote_role() {
-  [ "${DOTPICKLES_ROLE:-}" = "claude-code-remote" ]
-}
-
 running_codespaces() {
   [ "$CODESPACES" = true ]
   return $?
