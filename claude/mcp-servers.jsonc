@@ -27,14 +27,17 @@
     "codebase-memory-mcp": {
       "transport": "stdio",
       "command": "codebase-memory-mcp",
+      // mise isn't installed in the cloud image, so the command never exists.
+      "excludeRoles": ["claude-code-remote"],
     },
     // qmd semantic search over the Obsidian vault. Served by the
     // com.technicalpickles.qmd-mcp LaunchAgent (localhost:18181, arm64 macOS).
     "qmd": {
       "transport": "http",
       "url": "http://localhost:18181/mcp",
-      // No LaunchAgent (or vault) in a Coder workspace.
-      "excludeRoles": ["work-coder"],
+      // No LaunchAgent (or vault) in a Coder workspace or a cloud session,
+      // where localhost:18181 would register but never answer.
+      "excludeRoles": ["work-coder", "claude-code-remote"],
     },
   },
 }
