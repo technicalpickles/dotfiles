@@ -21,7 +21,7 @@ else
   args+=(-v "$REPO:/mnt/dotfiles:ro")
 fi
 if [ -n "${CCR_SETUP_TIME:-}" ]; then
-  args+=(-e CLAUDE_CODE_REMOTE= )
+  args+=(-e CLAUDE_CODE_REMOTE=)
 fi
 
 if [ "${CCR_MOUNT:-ro}" = rw ]; then
