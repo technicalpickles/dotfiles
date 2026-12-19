@@ -341,6 +341,10 @@ enough. To change only headers or the transport, remove the server first:
 claude mcp remove user < name > -s && ./claudeconfig.sh
 ```
 
+A server that can't exist on a role (a macOS LaunchAgent in a cloud session, a
+`mise`-installed binary in an image without `mise`) lists that role in
+`excludeRoles` and is skipped there instead of being registered dead.
+
 (The qmd server itself is run by the `com.technicalpickles.qmd-mcp` LaunchAgent;
 see `LaunchAgents/README.md`.)
 
