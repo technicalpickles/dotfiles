@@ -70,10 +70,6 @@ node = "lts"
 # allow_low_downloads: mise refuses npm packages under 1000 weekly downloads, and
 # bktide has ~576. It's our own package (technicalpickles/bktide).
 "npm:bktide" = { version = "1.0.1782920867", allow_low_downloads = true }
-# 1Password CLI. The app's "Integrate with 1Password CLI" toggle only lets `op`
-# talk to the app; it doesn't install the binary. Here, not Brewfile, so Coder
-# gets it too.
-"aqua:1password/cli" = "2.41.1"
 pitchfork = "2.14.0"
 pkl = "0.30.0"
 python = "3.13"
