@@ -317,7 +317,7 @@ process_pattern() {
 expand_patterns() {
   # Check for fd dependency
   if ! command -v fd &> /dev/null; then
-    error "fd is required but not installed. Install with: brew install fd"
+    error "fd is required but not installed. It comes from config/mise/conf.d/dotfiles.toml: run mise install"
     exit 3
   fi
 

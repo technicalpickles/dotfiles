@@ -17,3 +17,4 @@ Scripts carried `# shellcheck` directives, but nothing ran shellcheck. Add it to
 - [x] Fix real bugs: trace-command IPv6 sockets reported as IPv4; grep -q pipefail races; permissions-manager parse_entries read $1 instead of stdin; analyze-wildcards matched ":*" but entries end ":*)"; spotlight-expand-patterns --validate did nothing
 - [x] Inline disables with a reason for the false positives
 - [x] lefthook pre-commit shellcheck on .sh/.bash
+- [x] fd from config/mise/conf.d instead of the Brewfile, so Linux roles get it for the tmux palette

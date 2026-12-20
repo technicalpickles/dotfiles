@@ -19,6 +19,9 @@ bun = "1.3.14"
 # package is just a launcher around the same thing. Auth lives in ~/.xurl/auth.yml.
 "github:xdevplatform/xurl" = "1.3.4"
 fnox = "1.19.0"
+# fd, for the tmux palette's directory reload (home/.tmux.conf) and bin/spotlight-expand-patterns.
+# Every role, since tmux runs on Linux too; was brew-only, so Linux roles had none.
+fd = "10.5.2"
 # Tart (macOS VMs on Apple Silicon), for testing dotfiles in a throwaway guest.
 # macOS-only: Virtualization.framework. No packslip manifest on its releases yet
 # (gt-kmrt), so aqua.
