@@ -24,7 +24,7 @@ A tool that compiles from source (cargo, `go install`) is slow on a cloud role. 
 
 ## An MCP server, marketplace or plugin
 
-Add `excludeRoles: ["claude-code-remote"]` (and any other role) in `claude/mcp-servers.jsonc` or `claude/marketplaces.jsonc`. Plugins from an excluded marketplace are skipped by `configure-marketplaces.sh`. A server that can't connect on a role shows up as a failure in the cloud session's `/mcp`.
+Every entry needs an explicit `excludeRoles` (`[]` runs everywhere); `scripts/test-exclude-roles.sh` (CI job `exclude-roles`) fails on an omission or an unknown role. Set `excludeRoles: ["claude-code-remote"]` (and any other role) in `claude/mcp-servers.jsonc` or `claude/marketplaces.jsonc`. Plugins from an excluded marketplace are skipped by `configure-marketplaces.sh`. A server that can't connect on a role shows up as a failure in the cloud session's `/mcp`.
 
 ## A Claude setting
 

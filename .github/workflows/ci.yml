@@ -88,6 +88,17 @@ jobs:
       - name: Check mise tool sets
         run: ./scripts/test-mise-sets.sh
 
+  exclude-roles:
+    name: every MCP server and marketplace states its excludeRoles
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check excludeRoles
+        run: ./scripts/test-exclude-roles.sh
+
   local-bin:
     name: local-bin installs and runs the pinned tsc
     runs-on: ubuntu-latest
