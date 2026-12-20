@@ -198,4 +198,4 @@ claude/rules/pickletown
 # worktrunk command approvals, machine-local state
 config/worktrunk/approvals.toml
 config/worktrunk/approvals.toml.lock
-.claude/skills/verify-cloud-env/runs/
+.claude/skills/verify-claude-code-remote/runs/

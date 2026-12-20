@@ -1,5 +1,5 @@
 ---
-name: verify-cloud-env
+name: verify-claude-code-remote
 description: Verify the claude-code-remote cloud environment for this repo (the "Dotfiles" environment) by starting a fresh cloud session that runs the setup script, then reading its checks. Use after changing install.sh, skills.sh, miseconfig.sh, config/mise/**, claude/**, or the environment's setup script, or before saying the cloud setup works.
 ---
 

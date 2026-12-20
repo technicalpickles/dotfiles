@@ -1,6 +1,6 @@
 # Cloud environment verification map
 
-Index for `verify-cloud-env`. Read this, then the feature file for any check you need to judge.
+Index for `verify-claude-code-remote`. Read this, then the feature file for any check you need to judge.
 
 ## Baseline preconditions
 
