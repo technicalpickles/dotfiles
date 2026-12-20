@@ -181,6 +181,7 @@ config/mise/conf.d/onepassword.toml
 config/mise/conf.d/cship.toml
 config/mise/conf.d/terminal.toml
 config/mise/conf.d/dev-cli.toml
+config/mise/conf.d/codebase-memory.toml
 
 # fisher-managed functions
 config/fish/functions/br.fish
