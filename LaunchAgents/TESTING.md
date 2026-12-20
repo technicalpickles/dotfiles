@@ -16,28 +16,21 @@ sudo mdutil -a -i off
 sudo mdutil -a -s
 ```
 
-### 2. Test with the Helper Script
-
-```bash
-# Use the test script
-./LaunchAgents/test-spotlight-disable.sh
-```
-
-### 3. Validate the Plist File
+### 2. Validate the Plist File
 
 ```bash
 # Check for syntax errors
 ./launchagents.sh validate com.technicalpickles.disable-spotlight
 ```
 
-### 4. Load the Agent (Without Rebooting)
+### 3. Load the Agent (Without Rebooting)
 
 ```bash
 # This will start the agent immediately
 ./launchagents.sh load com.technicalpickles.disable-spotlight
 ```
 
-### 5. Check if It Ran
+### 4. Check if It Ran
 
 ```bash
 # Check status
@@ -50,7 +43,7 @@ sudo mdutil -a -s
 sudo mdutil -a -s
 ```
 
-### 6. Make Changes and Reload
+### 5. Make Changes and Reload
 
 If you need to modify the plist:
 
@@ -65,7 +58,7 @@ vim LaunchAgents/com.technicalpickles.disable-spotlight.plist
 ./launchagents.sh logs com.technicalpickles.disable-spotlight
 ```
 
-### 7. Test After Reboot
+### 6. Test After Reboot
 
 The final test - does it work after a full reboot?
 

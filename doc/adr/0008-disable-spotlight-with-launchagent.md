@@ -93,7 +93,7 @@ Implement a LaunchAgent (`com.technicalpickles.disable-spotlight.plist`) that di
 
 - [LaunchAgent documentation](../../LaunchAgents/README.md)
 - [Testing procedures](../../LaunchAgents/TESTING.md)
-- [Test results](../../LaunchAgents/TEST-RESULTS.md)
+- [Test results](https://github.com/technicalpickles/dotfiles/blob/2171b4f/LaunchAgents/TEST-RESULTS.md) (removed with the script it tested; ADR 0010 superseded this)
 - [Apple Developer: Creating Launch Daemons and Agents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
 
 ## Notes
