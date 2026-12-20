@@ -93,3 +93,14 @@ jobs:
 
       - name: Run local-bin test
         run: ./scripts/test-local-bin.sh
+
+  skills-restore:
+    name: skills.sh restores every locked source
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run skills restore test
+        run: ./scripts/test-skills-restore.sh
