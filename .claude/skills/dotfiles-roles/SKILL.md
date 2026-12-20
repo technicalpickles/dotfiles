@@ -18,7 +18,7 @@ Pick the set by who needs it:
 | `config/mise/home/`       | `home` only                            |
 | `config/mise/macos/`      | macOS only                             |
 
-A new file in a set needs a `.gitignore` line for `config/mise/conf.d/<name>.toml`. A new set needs a `link_tool_set` call in `miseconfig.sh` and its name in renovate's `managerFilePatterns`. `scripts/test-mise-sets.sh` (CI job `mise-sets`) fails on a miss, so run it.
+Which roles each set applies to, and why, is the matrix in [doc/architecture.md](../../../doc/architecture.md#mise-tool-sets-by-role). A new set needs a row there. A new file in a set needs a `.gitignore` line for `config/mise/conf.d/<name>.toml`. A new set needs a `link_tool_set` call in `miseconfig.sh` and its name in renovate's `managerFilePatterns`. `scripts/test-mise-sets.sh` (CI job `mise-sets`) fails on a miss, so run it.
 
 A tool that compiles from source (cargo, `go install`) is slow on a cloud role. Keep it in `not-remote/` unless the cloud needs it.
 
