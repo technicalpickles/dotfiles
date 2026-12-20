@@ -173,12 +173,17 @@ echo
 
 if ! running_codespaces; then
   #  ./vim.sh
-  ./tmux.sh
-  ./fish.sh
-  ./bash.sh
+  # No one types at a cloud session, so it skips the terminal setup.
+  if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+    ./tmux.sh
+    ./fish.sh
+    ./bash.sh
+  fi
   ./skills.sh
-  ./herdr.sh
-  ./prime.sh
+  if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+    ./herdr.sh
+    ./prime.sh
+  fi
 fi
 
 echo "✅ Done"

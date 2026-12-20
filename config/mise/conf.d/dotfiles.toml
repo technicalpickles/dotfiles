@@ -26,12 +26,7 @@ fnox = "1.19.0"
 # macOS-only: Virtualization.framework. No packslip manifest on its releases yet
 # (gt-kmrt), so aqua.
 "aqua:openai/tart" = { version = "2.41.1", os = ["macos"] }
-# fzf here, not Brewfile, so Coder gets it too. Ships only the `fzf` binary: no
-# fzf-tmux wrapper, use `fzf --tmux` instead.
-fzf = "0.74.5"
-go = "1.26"
 node = "lts"
-"npm:markdownlint-cli2" = "0.22.0"
 # Renovate CLI, for `renovate-config-validator` and local `--dry-run=full` runs
 # against the repos the hosted app manages (config here: renovate.json).
 # Run it through bin/renovate: Renovate needs Node 24 and the wrapper pins it,
@@ -52,19 +47,6 @@ node = "lts"
 ], allow_builds = [
   "re2",
 ] }
-# Claude Code statusline (claude/roles/base.jsonc). Installed here instead of
-# `npx -y ccstatusline@x.y.z` because npm startup alone cost 21-68% CPU per
-# refresh, per session. Pinned: bump on purpose.
-"npm:ccstatusline" = "2.2.32"
-# Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
-# pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
-# on every call; its bin shim runs the global node, like ccstatusline's.
-# bk 3.x is the official CLI. Here, not Brewfile.work, so every role gets one copy.
-"aqua:buildkite/cli" = "3.67.0"
-# allow_low_downloads: mise refuses npm packages under 1000 weekly downloads, and
-# bktide has ~576. It's our own package (technicalpickles/bktide).
-"npm:bktide" = { version = "1.0.1782920867", allow_low_downloads = true }
-pitchfork = "2.14.0"
 pkl = "0.30.0"
 python = "3.13"
 # rust here is a symlink install pointing at ~/.cargo/bin (mise ls shows
@@ -73,9 +55,4 @@ python = "3.13"
 # Without a global version those shims all die with "No version is set for
 # shim: <name>" wherever the shims dir sorts ahead of ~/.cargo/bin on PATH.
 rust = "stable"
-# starship lives here, not in Brewfile, because it needs to work on Linux too.
-# The upstream curl | sh installer calls `sudo -v`, which fails on a
-# NOPASSWD-only host with no tty (no credential to validate). mise installs
-# the same version with no sudo.
-starship = "1.26.0"
 uv = "0.11.3"

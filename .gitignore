@@ -179,6 +179,8 @@ config/mise/conf.d/cursor-agent.toml
 config/mise/conf.d/skift.toml
 config/mise/conf.d/onepassword.toml
 config/mise/conf.d/cship.toml
+config/mise/conf.d/terminal.toml
+config/mise/conf.d/dev-cli.toml
 
 # fisher-managed functions
 config/fish/functions/br.fish

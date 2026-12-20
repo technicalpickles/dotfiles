@@ -1,0 +1,14 @@
+# Every role except claude-code-remote; miseconfig.sh links this into conf.d/.
+# Cloud sessions install what a repo needs from its own mise.toml; these are the
+# personal defaults for the other roles.
+[tools]
+go = "1.26"
+"npm:markdownlint-cli2" = "0.22.0"
+# Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
+# pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
+# on every call; its bin shim runs the global node, like ccstatusline's.
+# bk 3.x is the official CLI. Here, not Brewfile.work, so every role gets one copy.
+"aqua:buildkite/cli" = "3.67.0"
+# allow_low_downloads: mise refuses npm packages under 1000 weekly downloads, and
+# bktide has ~576. It's our own package (technicalpickles/bktide).
+"npm:bktide" = { version = "1.0.1782920867", allow_low_downloads = true }
