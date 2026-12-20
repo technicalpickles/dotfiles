@@ -14,7 +14,7 @@
   // Every marketplace MUST carry an explicit "excludeRoles" array of
   // DOTPICKLES_ROLE values that skip it ([] = every role), so adding one forces
   // a decision about the claude-code-remote cloud role. scripts/test-exclude-roles.sh
-  // (CI job exclude-roles) fails on an omission or an unknown role.
+  // (in CI) fails on an omission or an unknown role.
   //
   // Marketplace KEYS here are the local aliases we choose. They are free-choice,
   // but enabledPlugins references them as "<plugin>@<key>", so the key in

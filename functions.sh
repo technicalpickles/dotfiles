@@ -145,7 +145,7 @@ link() {
       echo "🔗 $display_target -> already linked"
     elif confirm "🔗 $display_target -> linked to $(readlink "$target"). Repoint to ${linkable}? [y/N]"; then
       echo "🔗 $display_target -> linking from $linkable"
-      ln -Ff -s "$source" "$target"
+      ln -sfn "$source" "$target"
     else
       echo "🔗 $display_target -> skipped (wrong symlink)"
     fi
@@ -279,7 +279,7 @@ dotpickles_detect_role
 # "~/Vaults/x/**/*.md" got its "/**/" eaten as an empty /* */ block comment,
 # silently corrupting real permission values. python3 is present on both macOS
 # and Ubuntu noble, and one string-aware implementation removes the whole class
-# of "two parsers that disagree" bug. See bin/test-read-json.
+# of "two parsers that disagree" bug. See scripts/test-read-json.sh.
 read_json() {
   local file="$1"
   if ! command -v python3 > /dev/null 2>&1; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual verification for safe link() function.
+# Tests the safe link() function. scripts/test runs it with --yes; without it, it prompts.
 #
 # Usage:
 #   ./scripts/test-link.sh          # interactive tests
@@ -18,6 +18,20 @@ done
 
 source "$DIR/functions.sh"
 
+fail=0
+bad() {
+  echo "FAIL: $*"
+  fail=1
+}
+# A "no" answer is fine when run by hand; with --yes nothing should have been declined.
+declined() {
+  if [ -n "${DOTPICKLES_YES:-}" ]; then
+    bad "$1"
+  else
+    echo "INFO: $1 (expected if you answered 'n')"
+  fi
+}
+
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 
@@ -32,7 +46,7 @@ link "source/thing" "$TEST_DIR/result1"
 if [ -L "$TEST_DIR/result1" ]; then
   echo "PASS: symlink created"
 else
-  echo "FAIL: expected symlink at $TEST_DIR/result1"
+  bad "expected symlink at $TEST_DIR/result1"
 fi
 echo
 
@@ -49,7 +63,19 @@ link "source/thing" "$TEST_DIR/result3"
 if [ -L "$TEST_DIR/result3" ] && [ "$(readlink "$TEST_DIR/result3")" = "$DIR/source/thing" ]; then
   echo "PASS: symlink repointed"
 else
-  echo "INFO: symlink not repointed (expected if you answered 'n')"
+  declined "symlink not repointed"
+fi
+echo
+
+# Test 3b: wrong symlink to a real directory -> repointed, nothing created inside that directory
+echo "--- Test 3b: wrong symlink to a directory ---"
+mkdir -p "$TEST_DIR/olddir"
+ln -s "$TEST_DIR/olddir" "$TEST_DIR/result3b"
+link "source/thing" "$TEST_DIR/result3b"
+if [ "$(readlink "$TEST_DIR/result3b")" = "$DIR/source/thing" ] && [ -z "$(ls -A "$TEST_DIR/olddir")" ]; then
+  echo "PASS: symlink to a directory repointed"
+else
+  bad "symlink to a directory not repointed, or a link was made inside it: $(readlink "$TEST_DIR/result3b"), olddir has: $(ls -A "$TEST_DIR/olddir")"
 fi
 echo
 
@@ -64,10 +90,10 @@ if [ -L "$TEST_DIR/result4" ]; then
   if [ -n "$backup" ] && [ -f "$backup/config.json" ]; then
     echo "PASS: backup exists with original content"
   else
-    echo "FAIL: backup missing or incomplete"
+    bad "backup missing or incomplete"
   fi
 else
-  echo "INFO: directory not replaced (expected if you answered 'n')"
+  declined "directory not replaced"
 fi
 echo
 
@@ -81,10 +107,10 @@ if [ -L "$TEST_DIR/result5" ]; then
   if [ -n "$backup" ]; then
     echo "PASS: backup exists"
   else
-    echo "FAIL: backup missing"
+    bad "backup missing"
   fi
 else
-  echo "INFO: file not replaced (expected if you answered 'n')"
+  declined "file not replaced"
 fi
 echo
 
@@ -95,8 +121,9 @@ DOTPICKLES_YES=1 link "source/thing" "$TEST_DIR/result6"
 if [ -L "$TEST_DIR/result6" ] && [ ! -e "$TEST_DIR/result6/thing" ]; then
   echo "PASS: no nested symlink"
 else
-  echo "FAIL: nested symlink detected or replacement failed"
+  bad "nested symlink detected or replacement failed"
 fi
 echo
 
 echo "=== Done ==="
+exit $fail

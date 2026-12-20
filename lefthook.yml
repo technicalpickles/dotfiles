@@ -1,19 +1,4 @@
-# EXAMPLE USAGE:
-#
-#   Refer for explanation to following link:
-#   https://github.com/evilmartians/lefthook/blob/master/docs/configuration.md
-#
-# pre-push:
-#   commands:
-#     packages-audit:
-#       tags: frontend security
-#       run: yarn audit
-#     gems-audit:
-#       tags: backend security
-#       run: bundle audit
-#
 pre-commit:
-  #   parallel: true
   commands:
     prettier:
       stage_fixed: true
@@ -21,18 +6,9 @@ pre-commit:
     typecheck:
       glob: '*.ts'
       run: npm run typecheck
-#     rubocop:
-#       tags: backend style
-#       glob: "*.rb"
-#       exclude: '(^|/)(application|routes)\.rb$'
-#       run: bundle exec rubocop --force-exclusion {all_files}
-#     govet:
-#       tags: backend style
-#       files: git ls-files -m
-#       glob: "*.go"
-#       run: go vet {files}
-#   scripts:
-#     "hello.js":
-#       runner: node
-#     "any.go":
-#       runner: go run
+
+# About 6s, mostly test-local-bin.sh's npm ci: too slow for every commit.
+pre-push:
+  commands:
+    tests:
+      run: scripts/test

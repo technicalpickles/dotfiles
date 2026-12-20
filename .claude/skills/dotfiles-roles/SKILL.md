@@ -18,13 +18,13 @@ Pick the set by who needs it:
 | `config/mise/home/`       | `home` only                            |
 | `config/mise/macos/`      | macOS only                             |
 
-Which roles each set applies to, and why, is the matrix in [doc/architecture.md](../../../doc/architecture.md#mise-tool-sets-by-role). A new set needs a row there. A new file in a set needs a `.gitignore` line for `config/mise/conf.d/<name>.toml`. A new set needs a `link_tool_set` call in `miseconfig.sh` and its name in renovate's `managerFilePatterns`. `scripts/test-mise-sets.sh` (CI job `mise-sets`) fails on a miss, so run it.
+Which roles each set applies to, and why, is the matrix in [doc/architecture.md](../../../doc/architecture.md#mise-tool-sets-by-role). A new set needs a row there. A new file in a set needs a `.gitignore` line for `config/mise/conf.d/<name>.toml`. A new set needs a `link_tool_set` call in `miseconfig.sh` and its name in renovate's `managerFilePatterns`. `scripts/test-mise-sets.sh` fails on a miss, so run it.
 
 A tool that compiles from source (cargo, `go install`) is slow on a cloud role. Keep it in `not-remote/` unless the cloud needs it.
 
 ## An MCP server, marketplace or plugin
 
-Every entry needs an explicit `excludeRoles` (`[]` runs everywhere); `scripts/test-exclude-roles.sh` (CI job `exclude-roles`) fails on an omission or an unknown role. Set `excludeRoles: ["claude-code-remote"]` (and any other role) in `claude/mcp-servers.jsonc` or `claude/marketplaces.jsonc`. Plugins from an excluded marketplace are skipped by `configure-marketplaces.sh`. A server that can't connect on a role shows up as a failure in the cloud session's `/mcp`.
+Every entry needs an explicit `excludeRoles` (`[]` runs everywhere); `scripts/test-exclude-roles.sh` fails on an omission or an unknown role. Set `excludeRoles: ["claude-code-remote"]` (and any other role) in `claude/mcp-servers.jsonc` or `claude/marketplaces.jsonc`. Plugins from an excluded marketplace are skipped by `configure-marketplaces.sh`. A server that can't connect on a role shows up as a failure in the cloud session's `/mcp`.
 
 ## A Claude setting
 
@@ -38,4 +38,4 @@ Per-role overrides live in `claude/roles/<role>.jsonc`, merged over `base.jsonc`
 
 - Locally: run `./install.sh --yes --role <role>` from a script or mise task, never with an inline `ROLE=... cmd`. `--role` also takes `--role=<role>`.
 - On the real target: use the `verify-claude-code-remote` skill. A local run can't show a fresh microVM, a blocked host or a cached setup.
-- Before pushing: `npm run lint` and the `scripts/test-*.sh` for what you touched.
+- Before pushing: `npm test`.

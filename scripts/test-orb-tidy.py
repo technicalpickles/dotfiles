@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# test: manual (builds Docker images, writes under /private/tmp)
 """Seeded-fixture self-test for bin/orb-tidy. Creates throwaway Docker state (tidyfix*), asserts every verdict, cleans up.
 Exit 0 only if every control passes."""
 import os, shutil, subprocess, sys, tempfile
