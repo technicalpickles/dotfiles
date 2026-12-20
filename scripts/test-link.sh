@@ -67,6 +67,18 @@ else
 fi
 echo
 
+# Test 3b: wrong symlink to a real directory -> repointed, nothing created inside that directory
+echo "--- Test 3b: wrong symlink to a directory ---"
+mkdir -p "$TEST_DIR/olddir"
+ln -s "$TEST_DIR/olddir" "$TEST_DIR/result3b"
+link "source/thing" "$TEST_DIR/result3b"
+if [ "$(readlink "$TEST_DIR/result3b")" = "$DIR/source/thing" ] && [ -z "$(ls -A "$TEST_DIR/olddir")" ]; then
+  echo "PASS: symlink to a directory repointed"
+else
+  bad "symlink to a directory not repointed, or a link was made inside it: $(readlink "$TEST_DIR/result3b"), olddir has: $(ls -A "$TEST_DIR/olddir")"
+fi
+echo
+
 # Test 4: real directory -> prompt/auto-backup-and-replace
 echo "--- Test 4: real directory exists ---"
 mkdir -p "$TEST_DIR/result4"

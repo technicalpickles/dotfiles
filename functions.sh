@@ -145,7 +145,7 @@ link() {
       echo "🔗 $display_target -> already linked"
     elif confirm "🔗 $display_target -> linked to $(readlink "$target"). Repoint to ${linkable}? [y/N]"; then
       echo "🔗 $display_target -> linking from $linkable"
-      ln -Ff -s "$source" "$target"
+      ln -sfn "$source" "$target"
     else
       echo "🔗 $display_target -> skipped (wrong symlink)"
     fi

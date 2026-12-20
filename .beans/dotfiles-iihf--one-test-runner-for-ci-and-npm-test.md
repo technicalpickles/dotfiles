@@ -18,4 +18,5 @@ CI ran 9 hand-wired jobs, one per test script, and `npm test` ran only lint. Fiv
 - [x] npm test runs lint then scripts/test
 - [x] ci.yml: one job
 - [x] lefthook: drop the example boilerplate, pre-push runs scripts/test
+- [x] link(): `ln -Ff -s` -> `ln -sfn` (Ubuntu runner's uutils ln rejects -F), plus a test for repointing a symlink to a directory
 - [x] Docs: CLAUDE.md, dotfiles-roles skill, marketplaces.jsonc comment
