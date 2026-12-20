@@ -38,6 +38,7 @@ fi
 # (gitignored) so mise picks them up. Where a set doesn't apply, drop a stale
 # link left over from a role change.
 #   home/        home role only
+#   not-remote/  every role except claude-code-remote (no statusline in the cloud)
 #   macos/       macOS only (the 1Password app, and so `op`, lives there)
 link_tool_set() {
   local set_name="$1" applies="$2" tool_file link_path
@@ -55,4 +56,9 @@ link_tool_set() {
 }
 
 link_tool_set home running_home_role
+running_not_remote_role() {
+  [ "${DOTPICKLES_ROLE:-home}" != "claude-code-remote" ]
+}
+
+link_tool_set not-remote running_not_remote_role
 link_tool_set macos running_macos

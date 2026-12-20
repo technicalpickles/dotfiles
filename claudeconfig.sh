@@ -286,6 +286,8 @@ generate_settings() {
     local role_settings
     role_settings=$(echo "$role_json" | jq 'del(.permissions, .sandbox, .autoMode, .requiresPrivateOverlay)')
     merged_settings=$(echo "$merged_settings" | jq --argjson role "$role_settings" '. * $role')
+    # A role sets a top-level key to null to drop what base sets (the cloud role has no statusLine).
+    merged_settings=$(echo "$merged_settings" | jq 'with_entries(select(.value != null))')
 
     # Concat permissions arrays (not deep merge, which would replace)
     merged_allow=$(echo "$merged_allow" | jq --argjson r "$(echo "$role_json" | jq '.permissions.allow // []')" '. + $r')

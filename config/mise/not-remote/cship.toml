@@ -1,0 +1,9 @@
+# Every role except claude-code-remote; miseconfig.sh links this into conf.d/.
+# The cloud has no use for a statusline, and compiling it costs about 100s per fresh container.
+[tools]
+# cship: the statusline under trial (config/cship.toml). Native Rust binary, so
+# no Node startup per refresh. Built from crates.io rather than the `github:`
+# release: the release publishes no checksums or attestations, so nothing could
+# verify the binary. cargo checks the crate against the registry index checksum
+# and compiles it locally. Pinned: bump on purpose.
+"cargo:cship" = "2.1.0"
