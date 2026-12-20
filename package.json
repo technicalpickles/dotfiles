@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bin/local-bin tsc --noEmit",
     "format": "bin/prettier --write .",
     "format:check": "bin/prettier --check .",
     "lint": "npm run typecheck && npm run format:check",

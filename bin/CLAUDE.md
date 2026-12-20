@@ -4,7 +4,8 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 
 ## General Utilities
 
-- `bin/prettier`: npm prettier with this repo's ignore and config paths
+- `bin/local-bin`: runs a devDependency (`tsc`, `prettier`) from `node_modules`, running `npm ci` first when it is missing. The one way to call them: a bare `tsc` resolves to a global copy of another version. `npm run typecheck` and `bin/prettier` go through it
+- `bin/prettier`: this repo's prettier (via `bin/local-bin`) with its ignore and config paths
 - `bin/adr`: adr-tools wrapper (`bin/adr new "title"`, `bin/adr list`)
 - `bin/shell`: shell-related helper
 - `bin/renovate`: Renovate CLI under Node 24 via `mise exec`, since Renovate 44 needs `^24.11` and mise otherwise uses the cwd's node pin (this repo pins 22). `bin/renovate-config-validator` is a symlink to it

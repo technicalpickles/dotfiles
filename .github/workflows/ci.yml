@@ -76,3 +76,20 @@ jobs:
 
       - name: Run claude-headless test
         run: ./scripts/test-claude-headless.sh
+
+  local-bin:
+    name: local-bin installs and runs the pinned tsc
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: 'npm'
+
+      - name: Run local-bin test
+        run: ./scripts/test-local-bin.sh
