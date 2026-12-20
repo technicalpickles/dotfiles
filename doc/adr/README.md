@@ -72,3 +72,8 @@
 - [71. share-ssh-connections-in-agent-sessions](0071-share-ssh-connections-in-agent-sessions.md)
 - [72. skift-replaces-taskwarrior](0072-skift-replaces-taskwarrior.md)
 - [73. remove-the-superpowers-plugin](0073-remove-the-superpowers-plugin.md)
+- [74. bootstrap-cloud-sessions-with-install-sh](0074-bootstrap-cloud-sessions-with-install-sh.md)
+- [75. role-gated-mise-tool-sets](0075-role-gated-mise-tool-sets.md)
+- [76. lean-cloud-role-skips-what-cannot-run](0076-lean-cloud-role-skips-what-cannot-run.md)
+- [77. cloud-environment-settings-live-outside-git](0077-cloud-environment-settings-live-outside-git.md)
+- [78. run-repo-tools-from-the-lockfile](0078-run-repo-tools-from-the-lockfile.md)
