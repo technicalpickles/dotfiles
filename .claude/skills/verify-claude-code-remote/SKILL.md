@@ -7,6 +7,8 @@ description: Verify the claude-code-remote cloud environment for this repo (the 
 
 The target is a fresh `claude-code-remote` microVM (Firecracker): the environment's setup script runs `install.sh --yes --role claude-code-remote`, then a session starts in the checkout. This session can't run that, so start a child session and read its report, all through the `mcp__claude-code-remote__*` tools.
 
+Controlling the environment (allowlist, setup script), session tools and the docs to read: [references/runtime.md](references/runtime.md). Read it before editing the environment or when a network call is refused.
+
 Environment: `Dotfiles`, `env_0171dPgSqeMPNa5kmRtXVJhw`. Source: `https://github.com/technicalpickles/dotfiles` (`create_session` takes one source, so skift and almanac are out of scope).
 
 ## Launch
