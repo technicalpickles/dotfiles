@@ -44,11 +44,18 @@
     // skift (steading-ai/skift): the backlog's own plugin, with the skift
     // and epic skills, the MCP server and session hooks (ADR 0072). The
     // plugin is in "installPlugins" below. Home role only: skift is a
-    // personal service.
+    // personal service. Not in the cloud either: there is no service to reach,
+    // and the skift repo wires its own plugin when it is the project.
     "skift": {
       "repo": "steading-ai/skift",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder", "container", "coi-host"],
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
     },
     // pstack (michael-denyer's port of Lauren Tan's Cursor pstack). The plugin
     // is in "installPlugins" below.
