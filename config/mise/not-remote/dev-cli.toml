@@ -2,7 +2,6 @@
 # Cloud sessions install what a repo needs from its own mise.toml; these are the
 # personal defaults for the other roles.
 [tools]
-go = "1.26"
 "npm:markdownlint-cli2" = "0.22.0"
 # Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
 # pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
