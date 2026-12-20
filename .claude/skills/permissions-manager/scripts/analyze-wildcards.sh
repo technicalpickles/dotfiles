@@ -23,8 +23,8 @@ echo ""
 
 # sudo with broad wildcards
 echo "## sudo with broad wildcards:"
-jq -r '.permissions.allow[]? | select(startswith("Bash(sudo") and endswith(":*"))' "$SETTINGS_FILE" | head -5 || echo "  (none found)"
-if jq -r '.permissions.allow[]? | select(startswith("Bash(sudo") and endswith(":*"))' "$SETTINGS_FILE" | wc -l | grep -q -v "^0$"; then
+jq -r '.permissions.allow[]? | select(startswith("Bash(sudo") and endswith(":*)"))' "$SETTINGS_FILE" | head -5 || echo "  (none found)"
+if jq -e 'any(.permissions.allow[]?; startswith("Bash(sudo") and endswith(":*)"))' "$SETTINGS_FILE" > /dev/null; then
   echo "  ... (review these carefully)"
 fi
 echo ""
@@ -58,7 +58,7 @@ echo ""
 
 echo "=== SUMMARY ==="
 total_allow=$(jq '.permissions.allow | length' "$SETTINGS_FILE")
-wildcards=$(jq -r '.permissions.allow[]? | select(endswith(":*"))' "$SETTINGS_FILE" | wc -l)
+wildcards=$(jq -r '.permissions.allow[]? | select(endswith(":*)"))' "$SETTINGS_FILE" | wc -l)
 echo "Total allow entries: $total_allow"
 echo "With wildcards:      $wildcards"
 echo "Percentage:          $(awk "BEGIN {printf \"%.1f%%\", ($wildcards/$total_allow)*100}")"

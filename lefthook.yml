@@ -6,6 +6,9 @@ pre-commit:
     typecheck:
       glob: '*.ts'
       run: npm run typecheck
+    shellcheck:
+      glob: '*.{sh,bash}'
+      run: shellcheck --severity=warning {staged_files}
 
 # About 6s, mostly test-local-bin.sh's npm ci: too slow for every commit.
 pre-push:

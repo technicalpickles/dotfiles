@@ -7,7 +7,7 @@
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$root"
+cd "$root" || exit 1
 # test-link.sh prompts before replacing a file unless this is set.
 export DOTPICKLES_YES=1
 

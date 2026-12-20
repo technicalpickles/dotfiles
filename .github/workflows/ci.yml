@@ -16,11 +16,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.23.4'
-          cache: 'npm'
+      # node and shellcheck, at the versions mise.toml pins.
+      - name: Install tools
+        uses: jdx/mise-action@v5
 
       - name: Install dependencies
         run: npm ci

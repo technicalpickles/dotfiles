@@ -6,7 +6,7 @@
 # Options:
 #   --max-depth N    Limit recursion depth for globstar patterns (default: 10)
 #   --verbose, -v    Show detailed expansion process
-#   --validate       Check all base paths exist before searching
+#   --validate       Fail (exit 4) if any pattern's base path does not exist
 #   --help, -h       Show this help message
 #
 # Pattern Syntax:
@@ -22,6 +22,8 @@
 #   0 - Success
 #   1 - Invalid usage or pattern syntax error
 #   2 - Pattern file not found or not readable
+#   3 - fd is not installed
+#   4 - With --validate, a pattern's base path does not exist
 
 set -euo pipefail
 
@@ -29,6 +31,7 @@ set -euo pipefail
 MAX_DEPTH=10
 VERBOSE=false
 VALIDATE=false
+missing_base=false
 PATTERN_FILE=""
 
 # Colors for output (only if connected to terminal)
@@ -54,7 +57,7 @@ Expand gitignore-style patterns to concrete directory paths for Spotlight exclus
 Options:
   --max-depth N    Limit recursion depth for globstar patterns (default: 10)
   --verbose, -v    Show detailed expansion process
-  --validate       Check all base paths exist before searching
+  --validate       Fail (exit 4) if any pattern's base path does not exist
   --help, -h       Show this help message
 
 Pattern Syntax:
@@ -94,6 +97,16 @@ warn() {
 # Error to stderr
 error() {
   echo -e "${RED}[error]${NC} $*" >&2
+}
+
+# A missing base path warns, or with --validate is an error that fails the run once every pattern is read.
+missing_base_path() {
+  if [ "$VALIDATE" = true ]; then
+    error "Base path does not exist: $1"
+    missing_base=true
+  else
+    warn "Base path does not exist: $1"
+  fi
 }
 
 # Parse command line arguments
@@ -215,7 +228,7 @@ expand_globstar() {
 
   # Check base path exists
   if [ ! -d "$base_path" ]; then
-    warn "Base path does not exist: $base_path"
+    missing_base_path "$base_path"
     return 0
   fi
 
@@ -250,7 +263,7 @@ expand_glob() {
 
   # Check base path exists
   if [ ! -d "$base_path" ]; then
-    warn "Base path does not exist: $base_path"
+    missing_base_path "$base_path"
     return 0
   fi
 
@@ -269,6 +282,7 @@ expand_glob() {
     dir="${dir%/}"
     # Use bash pattern matching to filter
     local rel_path="${dir#$base_path/}"
+    # shellcheck disable=SC2053 # glob match on purpose
     if [[ "$rel_path" == $glob_part ]]; then
       echo "$dir"
       count=$((count + 1))
@@ -346,6 +360,10 @@ expand_patterns() {
   fi
 
   rm -f "$temp_output"
+
+  if [ "$missing_base" = true ]; then
+    exit 4
+  fi
 }
 
 # Main entry point

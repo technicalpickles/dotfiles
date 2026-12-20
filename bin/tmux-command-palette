@@ -34,9 +34,8 @@ target=$(echo -e "$formatted" | fzf-tmux -p 80%,60% \
 
 [[ -z "$target" ]] && exit
 
-# Extract table and key from selection (strip ANSI codes first)
+# Extract the key from selection (strip ANSI codes first)
 clean=$(echo "$target" | sed 's/\x1b\[[0-9;]*m//g')
-table=$(echo "$clean" | awk '{ print $1 }')
 key=$(echo "$clean" | awk '{ print $2 }')
 
 # Look up the full command from list-keys

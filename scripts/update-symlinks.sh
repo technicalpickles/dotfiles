@@ -4,7 +4,6 @@
 set -e
 
 OLD_BASE="$HOME/workspace/dotfiles"
-NEW_BASE="$HOME/gt/repos/dotfiles/worktrees/main"
 
 DRY_RUN=false
 if [[ "$1" == "--dry-run" ]]; then

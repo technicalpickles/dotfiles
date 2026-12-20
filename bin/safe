@@ -158,6 +158,7 @@ if [ -n "$tool" ] && [ -n "$SAFE_XDG_ISOLATE" ]; then
   for trust_dir in trusted-configs tracked-configs; do
     [ -d "$real_mise_state/$trust_dir" ] && cp -RPn "$real_mise_state/$trust_dir" "$SAFE_TOOL_ROOT/state/mise/" 2> /dev/null
   done
+  # shellcheck disable=SC2034 # exported by name through SAFE_TOOL_ENV below
   XDG_CACHE_HOME="$SAFE_TOOL_ROOT/cache"
   XDG_STATE_HOME="$SAFE_TOOL_ROOT/state"
   SAFE_TOOL_ENV="${SAFE_TOOL_ENV:+$SAFE_TOOL_ENV,}XDG_CACHE_HOME,XDG_STATE_HOME"
@@ -166,6 +167,7 @@ fi
 old_ifs=$IFS
 IFS=,
 for name in $SAFE_TOOL_ENV; do
+  # shellcheck disable=SC2163 # exports the variable named by $name
   [ -n "$name" ] && export "$name"
 done
 IFS=$old_ifs
