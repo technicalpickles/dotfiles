@@ -57,14 +57,15 @@ Common glyphs in this repo: (U+E0B6), (U+E0B4), (U+E0B0), (U+E0B2)
 
 Global agent rules live in `claude/rules/`. This table pairs each with what fails when an agent skips it. A rule marked "nothing" is judgment only: if an agent repeats that mistake, add the enforcement in the same change and update the row.
 
-| Rule                                                                                            | Enforced by                                                                                                                     |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `nested-claude.md`                                                                              | `bin/claude-headless` is the one supported path, `scripts/test-claude-headless.sh` runs in CI                                   |
-| `skift.md`                                                                                      | `bin/claude-taskwarrior-freeze-hook` denies taskwarrior writes, `scripts/test-taskwarrior-freeze-hook.sh` in CI                 |
-| `worktrees.md`                                                                                  | `scripts/test-agent-gitconfig.sh` in CI covers the no-tracking git config; the rest is nothing                                  |
-| `sandbox-paths.md`                                                                              | `claudeconfig.sh` adds the `/private` twin at generate time ([ADR 0050](doc/adr/0050-canonicalize-sandbox-allowwrite-paths.md)) |
-| `merging.md`                                                                                    | auto mode classifier gates `gh pr merge`; the hand-back wording is nothing                                                      |
-| `commit-signing.md`, `cli-env-vars.md`, `working-style.md`, `private-repo-comments.md`, `ci.md` | nothing                                                                                                                         |
+| Rule                                                                                            | Enforced by                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nested-claude.md`                                                                              | `bin/claude-headless` is the one supported path, `scripts/test-claude-headless.sh` runs in CI                                                 |
+| `skift.md`                                                                                      | `bin/claude-taskwarrior-freeze-hook` denies taskwarrior writes, `scripts/test-taskwarrior-freeze-hook.sh` in CI                               |
+| `worktrees.md`                                                                                  | `scripts/test-agent-gitconfig.sh` in CI covers the no-tracking git config; the rest is nothing                                                |
+| `sandbox-paths.md`                                                                              | `claudeconfig.sh` adds the `/private` twin at generate time ([ADR 0050](doc/adr/0050-canonicalize-sandbox-allowwrite-paths.md))               |
+| `merging.md`                                                                                    | auto mode classifier gates `gh pr merge`; the hand-back wording is nothing                                                                    |
+| Run `tsc` and `prettier` through `npm run typecheck` / `bin/prettier`, never bare or via `npx`  | `bin/local-bin` installs from the lockfile and refuses the global copy, `scripts/test-local-bin.sh` runs in CI (fails if a global `tsc` runs) |
+| `commit-signing.md`, `cli-env-vars.md`, `working-style.md`, `private-repo-comments.md`, `ci.md` | nothing                                                                                                                                       |
 
 ## Subsystem Docs
 
