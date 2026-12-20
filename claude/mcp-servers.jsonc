@@ -14,7 +14,10 @@
   //
   // Each entry key is the server name. Supported transports: "http" and "sse"
   // (take "url"), and "stdio" (takes "command" plus optional "args" array).
-  // Optional "excludeRoles" lists DOTPICKLES_ROLE values that skip the server.
+  // "excludeRoles" is required: the DOTPICKLES_ROLE values that skip the server,
+  // [] meaning every role. Omitting it fails scripts/test-exclude-roles.sh (CI
+  // job exclude-roles), so a new server can't land without deciding whether it
+  // runs on claude-code-remote.
   //
   // This file is public, so nothing here may name internal hosts. Servers that
   // do go under "mcpServers" in the private role overlay
