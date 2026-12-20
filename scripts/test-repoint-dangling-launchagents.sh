@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual verification for repoint_dangling_launchagents() (functions.sh).
+# Tests repoint_dangling_launchagents() (functions.sh).
 #
 # Uses a temp $HOME/Library/LaunchAgents and a temp fake $DIR (repo root) so no
 # real LaunchAgents state is touched. Stubs launchctl for the same reason.
@@ -24,6 +24,12 @@ launchctl() {
 # shellcheck source=../functions.sh
 source "$REPO_ROOT/functions.sh"
 
+fail=0
+bad() {
+  echo "FAIL: $*"
+  fail=1
+}
+
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 
@@ -44,7 +50,7 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.foo.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/com.example.foo.plist" ]; then
   echo "PASS: dangling symlink repointed to current repo plist"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/com.example.foo.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/com.example.foo.plist, got $resolved"
 fi
 echo
 
@@ -70,7 +76,7 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.bar.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/arm64-macos/com.example.bar.plist" ]; then
   echo "PASS: dangling symlink repointed via arm64-macos fallback"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.bar.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.bar.plist, got $resolved"
 fi
 echo
 
@@ -86,13 +92,13 @@ output="$(repoint_dangling_launchagents 2>&1)"
 if [ -L "$HOME/Library/LaunchAgents/com.example.baz.plist" ] && [ ! -e "$HOME/Library/LaunchAgents/com.example.baz.plist" ]; then
   echo "PASS: unmatched dangling symlink left in place (still dangling, not deleted)"
 else
-  echo "FAIL: unmatched dangling symlink was modified or removed"
+  bad "unmatched dangling symlink was modified or removed"
 fi
 
 if echo "$output" | grep -q "no applicable repo plist found"; then
   echo "PASS: warning printed for unmatched dangling symlink"
 else
-  echo "FAIL: expected warning about no applicable repo plist, got: $output"
+  bad "expected warning about no applicable repo plist, got: $output"
 fi
 echo
 
@@ -116,7 +122,7 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.qux.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/arm64-macos/com.example.qux.plist" ]; then
   echo "PASS: dangling symlink repointed to arm64-macos plist (matches symlinks.sh link order)"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.qux.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.qux.plist, got $resolved"
 fi
 echo
 
@@ -142,21 +148,22 @@ resolved_aaa="$(readlink "$HOME/Library/LaunchAgents/com.example.aaa.plist")"
 if [ "$resolved_aaa" = "$DIR/LaunchAgents/com.example.aaa.plist" ]; then
   echo "PASS: matched symlink (aaa) repointed to its own repo plist"
 else
-  echo "FAIL: expected aaa repoint to $DIR/LaunchAgents/com.example.aaa.plist, got $resolved_aaa"
+  bad "expected aaa repoint to $DIR/LaunchAgents/com.example.aaa.plist, got $resolved_aaa"
 fi
 
 resolved_zzz="$(readlink "$HOME/Library/LaunchAgents/com.example.zzz.plist")"
 if [ "$resolved_zzz" = "$DIR/LaunchAgents/gone/com.example.zzz.plist" ] && [ ! -e "$HOME/Library/LaunchAgents/com.example.zzz.plist" ]; then
   echo "PASS: unmatched symlink (zzz) left dangling, not repointed to aaa's target"
 else
-  echo "FAIL: unmatched symlink (zzz) was repointed (got $resolved_zzz), expected to remain dangling at its original target"
+  bad "unmatched symlink (zzz) was repointed (got $resolved_zzz), expected to remain dangling at its original target"
 fi
 
 if echo "$output" | grep -q "com.example.zzz.plist -> dangling, no applicable repo plist found"; then
   echo "PASS: warning printed for the unmatched symlink (zzz)"
 else
-  echo "FAIL: expected warning about zzz having no applicable repo plist, got: $output"
+  bad "expected warning about zzz having no applicable repo plist, got: $output"
 fi
 echo
 
 echo "=== Done ==="
+exit $fail

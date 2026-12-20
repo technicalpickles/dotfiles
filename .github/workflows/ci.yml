@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  lint:
-    name: Lint and Type Check
+  test:
+    name: Lint, type check and tests
     runs-on: ubuntu-latest
 
     steps:
@@ -24,105 +24,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # scripts/test-claude-headless.sh skips without tmux.
+      - name: Install tmux
+        run: sudo apt-get install -y tmux
+
       - name: Run TypeScript type checking
         run: npm run typecheck
 
       - name: Check code formatting
         run: npm run format:check
 
-  agent-gitconfig:
-    name: Agent git config never writes tracking
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run agent gitconfig test
-        run: ./scripts/test-agent-gitconfig.sh
-
-  gh-credential-helper:
-    name: gh credential helper defers to a system-scoped helper
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run gh credential helper test
-        run: ./scripts/test-gh-credential-helper.sh
-
-  taskwarrior-freeze-hook:
-    name: taskwarrior freeze hook denies writes, allows reads
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run taskwarrior freeze hook test
-        run: ./scripts/test-taskwarrior-freeze-hook.sh
-
-  claude-headless:
-    name: claude-headless runs a nested claude in a clean env
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install tmux
-        run: sudo apt-get install -y tmux
-
-      - name: Run claude-headless test
-        run: ./scripts/test-claude-headless.sh
-
-  mise-sets:
-    name: every mise tool set is linked, ignored and covered by renovate
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Check mise tool sets
-        run: ./scripts/test-mise-sets.sh
-
-  exclude-roles:
-    name: every MCP server and marketplace states its excludeRoles
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Check excludeRoles
-        run: ./scripts/test-exclude-roles.sh
-
-  local-bin:
-    name: local-bin installs and runs the pinned tsc
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.23.4'
-          cache: 'npm'
-
-      - name: Run local-bin test
-        run: ./scripts/test-local-bin.sh
-
-  skills-restore:
-    name: skills.sh restores every locked source
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run skills restore test
-        run: ./scripts/test-skills-restore.sh
+      # Every scripts/test-* not marked `# test: manual`.
+      - name: Run tests
+        run: scripts/test

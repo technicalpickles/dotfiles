@@ -7,14 +7,16 @@ See [doc/architecture.md](doc/architecture.md) for how the systems fit together.
 ## Development Commands
 
 ```bash
-npm run lint      # typecheck + format check (the test suite)
+npm test          # lint, then every test (what CI runs)
+npm run lint      # typecheck + format check
 npm run format    # format all files with Prettier
 npm run typecheck # TypeScript type check only
+scripts/test      # every scripts/test-*, or name the ones to run
 ```
 
-Pre-commit hooks via `lefthook`: Prettier formats staged files, TypeScript checks `.ts` files.
+Tests are scripts named `scripts/test-*`. `scripts/test` runs each one and is the only thing CI calls, so a new test runs in CI just by existing. One that can't run unattended (Docker, a Mac) gets a `# test: manual` line and is skipped. Install changes still need a manual run on the role.
 
-There are no traditional unit tests. "Testing" means `npm run lint` + manual install verification.
+Hooks via `lefthook`: pre-commit runs Prettier on staged files and TypeScript on `.ts` changes, pre-push runs `scripts/test`.
 
 **Sandbox and SSH.** `home`, `work-coder` and `claude-code-remote` run with the command sandbox off ([ADR 0066](doc/adr/0066-turn-off-the-command-sandbox-for-the-home-role.md)); `work`, `container` and `coi-host` inherit it on from `claude/roles/base.jsonc`. The sandbox denies outbound port 22, so agent sessions on `home` and `work` send SSH through the `com.technicalpickles.agent-ssh-relay` SOCKS5 relay, which only reaches hosts listed in `config/gost/agent-ssh-relay.yml` (see [ssh/CLAUDE.md](ssh/CLAUDE.md), [ADR 0055](doc/adr/0055-agent-git-over-ssh-through-the-relay.md)). `home/.gitconfig.d/claude-agent-work` rewrites `https://github.com/` to SSH so https remotes don't fall through to a keychain prompt; only `gist.github.com` stays on HTTPS via `gh`.
 
