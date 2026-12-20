@@ -1,7 +1,7 @@
 ---
 # dotfiles-r3tc
 title: Remove the npx tsc allow rule from the node stack
-status: todo
+status: completed
 type: task
 created_at: 2026-12-20T03:00:00Z
 updated_at: 2026-12-20T03:00:00Z
@@ -11,5 +11,7 @@ claude/stacks/node.jsonc allows npx tsc:*. ADR 0078 routes tsc and prettier thro
 
 ## Checklist
 
-- [ ] Replace the rule with npm run typecheck and bin/prettier, or deny the bare form.
-- [ ] Rerun claudeconfig.sh and check the merged permissions.
+- [x] Replace the rule with npm run typecheck and bin/prettier, or deny the bare form.
+- [x] Rerun claudeconfig.sh and check the merged permissions.
+
+Done in #193.

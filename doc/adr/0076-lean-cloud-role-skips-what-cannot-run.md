@@ -30,5 +30,5 @@ On `claude-code-remote`:
 
 ### Negative
 
-- Adding an MCP server or marketplace means deciding its `excludeRoles`. [ADR 0075](0075-role-gated-mise-tool-sets.md)'s check does not cover those files.
+- Adding an MCP server or marketplace means stating its `excludeRoles` (`[]` for every role). `scripts/test-exclude-roles.sh` fails in CI when an entry omits it or names an unknown role.
 - The cloud copy of the skill lock drifts from the repo until a normal session updates the repo file.

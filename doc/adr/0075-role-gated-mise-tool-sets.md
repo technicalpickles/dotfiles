@@ -36,4 +36,4 @@ Four things must agree for a set: the tool file, a `link_tool_set` call, a `.git
 ### Negative
 
 - A new gating rule means a new set, a `link_tool_set` call and a `.gitignore` line.
-- `work`, `work-coder` and `container` take `not-remote/` without anyone having decided that for them. See the tracking beans.
+- `work`, `work-coder`, `container` and `coi-host` keep `not-remote/` on purpose: `base.jsonc` turns on the `cship` status line and registers `codebase-memory-mcp` on those roles. The role-by-set matrix in `doc/architecture.md` records each cell, and `test-mise-sets.sh` fails when a set has no row. The cost is the `cship` compile on every fresh `container`.

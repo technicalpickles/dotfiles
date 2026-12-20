@@ -24,4 +24,4 @@ Accepted
 ### Negative
 
 - The first run on a bare checkout spends time on `npm ci`.
-- The `npx tsc:*` allow rule in `claude/stacks/node.jsonc` still permits the bare form. It's tracked as a bean.
+- `Bash(npx prettier:*)` in `claude/stacks/node.jsonc` is still allowed and has the same fallthrough. Only `npx tsc` and `tsc` are denied (#193), since the broad `Bash(npx:*)` allow would otherwise cover them.
