@@ -88,6 +88,7 @@ if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
     echo "🧰 installing mise"
     mise_installer="$(mktemp)"
     if curl -fsSL https://mise.run -o "$mise_installer"; then
+      # renovate: datasource=github-releases depName=jdx/mise
       MISE_VERSION=v2026.12.13 MISE_INSTALL_FROM_GITHUB=1 sh "$mise_installer" || echo "  ⚠ mise install failed" >&2
     else
       echo "  ⚠ could not download the mise installer" >&2
