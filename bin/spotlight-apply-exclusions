@@ -207,7 +207,6 @@ apply_exclusions() {
   local total="${#dirs[@]}"
   local added=0
   local skipped=0
-  local failed=0
 
   echo ""
   echo -e "${BOLD}Applying exclusions to $total directories...${NC}"

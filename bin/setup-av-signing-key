@@ -119,7 +119,7 @@ for tool in gpg op pbcopy openssl; do
 done
 $yes || [[ -t 0 ]] || die "Needs a terminal for its prompts (or pass --yes)"
 op whoami > /dev/null 2>&1 || die "1Password CLI isn't signed in (try: op signin)"
-gh api user/emails --jq ".[] | select(.verified and .email == \"$email\") | .email" 2> /dev/null | grep -q . \
+grep -q . < <(gh api user/emails --jq ".[] | select(.verified and .email == \"$email\") | .email" 2> /dev/null) \
   || die "$email isn't a verified email on your GitHub account; commits would show Unverified. Add it first: https://github.com/settings/emails"
 
 pause() { $yes || read -r -p "$1 [Enter] "; }

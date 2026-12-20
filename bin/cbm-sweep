@@ -216,7 +216,7 @@ for repo_dir in "$REPOS"/*/; do
     done
     ((elapsed >= next_sample)) && next_sample=$((elapsed + SAMPLE_EVERY))
     if ((elapsed >= TIMEOUT)); then
-      status=timeout
+      status="timeout"
       log "[$count] $repo: TIMEOUT at ${elapsed}s, capturing diagnostics"
       capture_timeout_diagnostics "$dir" "$path" "$project"
       kill_run "$path"

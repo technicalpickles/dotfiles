@@ -20,10 +20,9 @@ extract_section() {
   awk "/^## $section/,/^## / {print}" "$file" | grep "^[[:space:]]*[0-9]" || echo ""
 }
 
-# Parse frequency and command
+# Parse "<n>x <command>" lines on stdin into "<n>|<command>"
 parse_entries() {
-  local input="$1"
-  echo "$input" | while read -r line; do
+  while read -r line; do
     if [[ -z "$line" ]]; then continue; fi
     freq=$(echo "$line" | awk '{print $1}' | tr -d 'x')
     cmd=$(echo "$line" | cut -d' ' -f2-)

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1010 # `herdr-app do` is a subcommand, not a loop keyword
 # Usage: herdr-lab [--mods DIR]... up [--local]|down|status|shot [file]|do <command> [json]|ls|hc <args...>
 #        herdr-lab log-scan [ERE]
 #        herdr-lab check <mod dir>...

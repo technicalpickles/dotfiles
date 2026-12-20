@@ -7,7 +7,7 @@
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$root"
+cd "$root" || exit 1
 # test-link.sh prompts before replacing a file unless this is set.
 export DOTPICKLES_YES=1
 
@@ -20,7 +20,14 @@ for t in "$@"; do
   fi
   start=$SECONDS
   if out="$("./$t" 2>&1)"; then
-    echo "ok    $t ($((SECONDS - start))s)"
+    if grep -qE '^[[:space:]]*FAIL\b' <<< "$out"; then
+      # A test that reports a failure but exits 0 would pass CI. test-link.sh did, for months.
+      echo "FAIL  $t ($((SECONDS - start))s): printed FAIL but exited 0; make it exit non-zero"
+      sed 's/^/      /' <<< "$out"
+      failed+=("$t")
+    else
+      echo "ok    $t ($((SECONDS - start))s)"
+    fi
   else
     echo "FAIL  $t ($((SECONDS - start))s)"
     sed 's/^/      /' <<< "$out"
