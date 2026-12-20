@@ -77,6 +77,17 @@ jobs:
       - name: Run claude-headless test
         run: ./scripts/test-claude-headless.sh
 
+  mise-sets:
+    name: every mise tool set is linked, ignored and covered by renovate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check mise tool sets
+        run: ./scripts/test-mise-sets.sh
+
   local-bin:
     name: local-bin installs and runs the pinned tsc
     runs-on: ubuntu-latest
