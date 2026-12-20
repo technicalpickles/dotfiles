@@ -13,17 +13,14 @@ LaunchAgents are macOS's native way to run programs automatically at login or on
 
 ## Available Agents
 
-### `com.technicalpickles.disable-spotlight.plist`
+### `com.pickles.ccusage-refresh.plist`
 
-Disables Spotlight indexing on all volumes at startup.
+Keeps the ccusage cache warm for the tmux status bar's Claude spend (`bin/claude-spend-today`).
 
 **What it does:**
 
-- Runs `mdutil -a -i off` to disable Spotlight indexing
-- Logs output to system logs and `/tmp/` files
-- Runs once at login (doesn't stay resident)
-
-**Note:** This requires sudo privileges. You may need to configure passwordless sudo for mdutil, or Spotlight will re-enable on reboot.
+- Runs `bin/ccusage-refresh` (via `~/.pickles/bin`, in a login shell) every 5 minutes, plus once at login
+- Logs to `/tmp/com.pickles.ccusage-refresh.{out,err}`; `ccusage-refresh --status` shows the cache's age and size
 
 ### `com.technicalpickles.karabiner-wake-fix.plist`
 
@@ -161,63 +158,66 @@ Manual installation:
 # Link the agents
 ./symlinks.sh
 
-# Load the agent (test without reboot)
-./launchagents.sh load com.technicalpickles.disable-spotlight
+# Load an agent now, without a reboot
+./launchagents.sh load com.technicalpickles.agent-ssh-keys
 
 # Check status
-./launchagents.sh status com.technicalpickles.disable-spotlight
+./launchagents.sh status com.technicalpickles.agent-ssh-keys
 
 # Unload if needed
-./launchagents.sh unload com.technicalpickles.disable-spotlight
+./launchagents.sh unload com.technicalpickles.agent-ssh-keys
 ```
 
 ## Testing
 
-Before committing to a LaunchAgent:
+`launchagents.sh` takes a label (with or without `.plist`) for `load`, `unload`, `reload`, `status`, `logs` and `validate`, and `list` shows every agent. The examples use `com.technicalpickles.agent-ssh-keys`, which runs once at load and logs to `/tmp`, so each step shows a result.
 
-1. **Test the command manually:**
-
-   ```bash
-   sudo mdutil -a -i off
-   sudo mdutil -a -s # Verify it's off
-   ```
-
-2. **Load the agent without reboot:**
+1. **Run the command by hand** with the plist's exact arguments, since launchd won't give it your shell's PATH or aliases:
 
    ```bash
-   ./launchagents.sh load com.technicalpickles.disable-spotlight
+   ~/.pickles/bin/load-agent-ssh-keys
    ```
 
-3. **Check the logs:**
+2. **Validate the plist:**
 
    ```bash
-   ./launchagents.sh logs com.technicalpickles.disable-spotlight
-   
-   # Or manually:
-   cat /tmp/com.technicalpickles.disable-spotlight.out
-   cat /tmp/com.technicalpickles.disable-spotlight.err
-   tail -f /var/log/system.log | grep disable-spotlight
+   ./launchagents.sh validate com.technicalpickles.agent-ssh-keys
    ```
 
-4. **Verify it ran:**
+3. **Load it without a reboot.** An agent with `RunAtLoad` runs now; one on `StartInterval` or `StartCalendarInterval` alone waits for its first slot, so `launchctl kickstart gui/$(id -u)/<label>` runs it immediately:
 
    ```bash
-   ./launchagents.sh status com.technicalpickles.disable-spotlight
+   ./launchagents.sh load com.technicalpickles.agent-ssh-keys
    ```
 
-5. **Test a full reboot:**
+4. **Check that it ran.** `logs` prints the `/tmp/<label>.{out,err}` files and the last 5 minutes of system log:
+
    ```bash
-   # After reboot, check if Spotlight is still disabled
-   sudo mdutil -a -s
+   ./launchagents.sh status com.technicalpickles.agent-ssh-keys
+   ./launchagents.sh logs com.technicalpickles.agent-ssh-keys
    ```
+
+5. **After editing the plist, reload it.** launchd keeps the loaded copy in memory until then:
+
+   ```bash
+   ./launchagents.sh reload com.technicalpickles.agent-ssh-keys
+   ```
+
+6. **Reboot once** and check `status` and `logs` again, for agents that matter at login.
 
 ## Troubleshooting
 
 ### Agent isn't loading
 
 ```bash
+# Is it linked, and does the link resolve?
+ls -la ~/Library/LaunchAgents/ < label > .plist
+
 # Check for errors in the plist file
-plutil -lint ~/Library/LaunchAgents/com.technicalpickles.disable-spotlight.plist
+plutil -lint ~/Library/LaunchAgents/ < label > .plist
+
+# Is launchd tracking it?
+launchctl list | grep technicalpickles
 
 # Check launchd logs
 log show --predicate 'subsystem == "com.apple.launchd"' --last 30m
@@ -225,23 +225,7 @@ log show --predicate 'subsystem == "com.apple.launchd"' --last 30m
 
 ### Sudo password required
 
-LaunchAgents run without a terminal, so interactive sudo won't work. Options:
-
-1. **Configure sudoers (recommended for specific commands):**
-
-   ```bash
-   # Edit sudoers file
-   sudo visudo
-
-   # Add this line (replace YOUR_USERNAME):
-   YOUR_USERNAME ALL=(ALL) NOPASSWD: /usr/bin/mdutil
-   ```
-
-2. **Use System Integrity Protection (SIP) settings** (not recommended)
-
-3. **Alternative: Use System Settings** instead of LaunchAgent:
-   - System Settings → Siri & Spotlight → Spotlight Privacy
-   - Add volumes/directories to exclude
+LaunchAgents run without a terminal, so interactive sudo won't work. Grant the one command the agent needs with a `NOPASSWD` rule in `/etc/sudoers.d/`, installed from a template by the script that owns the agent, the way `karabinerconfig.sh` does for `karabiner-wake-fix` ([ADR 0045](../doc/adr/0045-sudoers.d-templates-for-launchagent-root-actions.md)). Never a blanket rule.
 
 ### Command runs but doesn't work
 
@@ -249,14 +233,14 @@ Check:
 
 - Full paths are used (no relative paths or aliases)
 - Environment variables are set explicitly (PATH isn't inherited)
-- Log files for errors
+- `./launchagents.sh logs <label>` for errors
 
 ### Want to disable an agent
 
 ```bash
-./launchagents.sh unload com.technicalpickles.disable-spotlight
+./launchagents.sh unload <label>
 # Or delete the symlink:
-rm ~/Library/LaunchAgents/com.technicalpickles.disable-spotlight.plist
+rm ~/Library/LaunchAgents/<label>.plist
 ```
 
 ## Creating New Agents
