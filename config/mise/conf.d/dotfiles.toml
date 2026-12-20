@@ -56,12 +56,6 @@ node = "lts"
 # `npx -y ccstatusline@x.y.z` because npm startup alone cost 21-68% CPU per
 # refresh, per session. Pinned: bump on purpose.
 "npm:ccstatusline" = "2.2.32"
-# cship: the statusline under trial (config/cship.toml). Native Rust binary, so
-# no Node startup per refresh. Built from crates.io rather than the `github:`
-# release: the release publishes no checksums or attestations, so nothing could
-# verify the binary. cargo checks the crate against the registry index checksum
-# and compiles it locally. Pinned: bump on purpose.
-"cargo:cship" = "2.1.0"
 # Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
 # pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
 # on every call; its bin shim runs the global node, like ccstatusline's.

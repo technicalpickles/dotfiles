@@ -10,7 +10,14 @@ source ./functions.sh
 echo "🧩 configuring agent skills"
 
 mkdir -p "$HOME/.agents"
-link "agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
+  # `skills add` rewrites the lock's timestamps on every run. Copy it so the
+  # tracked file stays clean in a cloud checkout (the stop hook flags dirty trees).
+  rm -f "$HOME/.agents/.skill-lock.json" # may be a symlink into the repo from an earlier run
+  cp "$DIR/agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+else
+  link "agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+fi
 
 if ! command -v npx &> /dev/null; then
   echo "  ⚠ npx not found, skipping skill restoration"
