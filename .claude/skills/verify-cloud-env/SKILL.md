@@ -5,7 +5,7 @@ description: Verify the claude-code-remote cloud environment for this repo (the 
 
 # Verify the cloud environment
 
-The target is a fresh `claude-code-remote` container: the environment's setup script runs `install.sh --yes --role claude-code-remote`, then a session starts in the checkout. You can't run that here. You start a child session and read what it reports. Everything is driven with the `mcp__claude-code-remote__*` tools.
+The target is a fresh `claude-code-remote` microVM (Firecracker; `uname -r` shows `-fc-`): the environment's setup script runs `install.sh --yes --role claude-code-remote`, then a session starts in the checkout. You can't run that here. You start a child session and read what it reports. Everything is driven with the `mcp__claude-code-remote__*` tools.
 
 - Environment: `Dotfiles`, `env_0171dPgSqeMPNa5kmRtXVJhw` (personal, limited network). Confirm with `list_environments` if `get_environment` 404s.
 - Source: `https://github.com/technicalpickles/dotfiles`. `create_session` takes one source only, so the skift and almanac checkouts can't be verified this way.
@@ -14,7 +14,7 @@ The target is a fresh `claude-code-remote` container: the environment's setup sc
 ## Launch
 
 1. **Decide what to test.** Merged code: no `source_revision`. An unmerged branch: push it, then pass `source_revision: <branch>`. The branch must be on the remote by exact name.
-2. **Bust the setup cache when install code changed.** The setup script's result is cached per script text, so a session can reuse an old install even though the checkout is current (round 3 did exactly this). Edit the timestamp comment on the first line via `update_environment` (`setup_script`, `script_change: "replaces the existing setup script"`, send `get_environment`'s script with a new `# cache-bust: <UTC ISO8601>` line). It shows an approval card each time. Skip the edit only when check 0 below is how you want to find out.
+2. **Bust the setup cache when install code changed.** The setup script's result is cached (the environment docs say so; that the key is the script text is inferred from round 4, not documented), so a session can reuse an old install even though the checkout is current (round 3 did exactly this). Edit the timestamp comment on the first line via `update_environment` (`setup_script`, `script_change: "replaces the existing setup script"`, send `get_environment`'s script with a new `# cache-bust: <UTC ISO8601>` line). It shows an approval card each time. Skip the edit only when check 0 below is how you want to find out.
 3. **Start the session.** `create_session` with `environment_id`, `source_url`, optional `source_revision`, `title: "Validate dotfiles cloud setup (<tag>)"`, and `prompt` = the contents of [validation-prompt.md](validation-prompt.md) (fill the `<branch>` and `<tag>` markers). Keep the returned `session_id`.
 
 ## Doctor
@@ -45,7 +45,7 @@ Read-only, run first when a result looks odd:
 
 Save the child's full `result.result` text, plus the session id, environment id, tested revision and the setup script's cache-bust line, to `.claude/skills/verify-cloud-env/runs/<UTC timestamp>-<tag>.md` (gitignored). A proof is the child's per-check evidence lines, not its summary table. If the child reports a check as skipped or UNSURE, say that in your report. Don't call it verified through a different path.
 
-Good proofs run the real path (the actual setup script on a fresh container), and the checks read real state (file times, `mise ls`, `claude mcp list`), never the child's own claim.
+Good proofs run the real path (the actual setup script on a fresh microVM), and the checks read real state (file times, `mise ls`, `claude mcp list`), never the child's own claim.
 
 ## Cleanup
 

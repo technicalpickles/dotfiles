@@ -1,6 +1,6 @@
 # Typecheck
 
-`npm run typecheck` works on a fresh container with no `node_modules`.
+`npm run typecheck` works on a fresh microVM with no `node_modules`.
 
 ## Sub-features
 

@@ -1,6 +1,6 @@
 # Fresh setup run and cache
 
-The environment's setup script runs `install.sh --yes --role claude-code-remote` once per container build. A session can reuse an earlier build, so a green run proves nothing until it is shown to be fresh.
+The environment's setup script runs `install.sh --yes --role claude-code-remote` once per microVM build. A session can reuse an earlier build, so a green run proves nothing until it is shown to be fresh.
 
 ## Sub-features
 
