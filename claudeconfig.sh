@@ -57,6 +57,12 @@ setup_claude_directory() {
   mkdir -p "$HOME/.claude"
   mkdir -p "$HOME/.claude/skills"
 
+  # User-level skills kept in this repo, so they load in every project's session.
+  for skill_dir in "$DIR"/claude/skills/*/; do
+    [ -f "${skill_dir}SKILL.md" ] || continue
+    link "claude/skills/$(basename "$skill_dir")" "$HOME/.claude/skills/$(basename "$skill_dir")"
+  done
+
   # Symlink CLAUDE.md (user's global instructions)
   local claude_md="$DIR/claude/CLAUDE.md"
   local claude_md_target="$HOME/.claude/CLAUDE.md"
