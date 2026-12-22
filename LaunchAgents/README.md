@@ -137,6 +137,7 @@ Archives Slack Desktop's cached messages into `~/.slacrawl/slacrawl.db` with [sl
 - Runs `bin/slacrawl-sync` at 12:00 and 21:00. It reads local files only, with no Slack token
 - Skips the sync when Slack's saved messages haven't changed, because each sync grows the database by about 0.5MB even with nothing new. `slacrawl-sync --force` syncs anyway
 - Logs counts, never message text, to `/tmp/com.technicalpickles.slacrawl-sync.{out,err}`
+- Exits 3 with a warning when the counts from `slacrawl --json doctor` look wrong (blobs not decoded, no messages, fewer than before), and syncs again next run
 
 **Prerequisites:**
 

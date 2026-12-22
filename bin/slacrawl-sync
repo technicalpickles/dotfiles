@@ -9,6 +9,10 @@
 # even when there is nothing new, and slacrawl has no compaction for it.
 # --force syncs anyway.
 #
+# A sync can exit 0 and still have missed messages, so the counts from
+# `slacrawl --json doctor` are checked afterwards. If they look wrong it warns,
+# exits 3 and doesn't remember the run, so the next one syncs and checks again.
+#
 # Run twice a day by LaunchAgents/home/com.technicalpickles.slacrawl-sync.plist.
 # Reads local files only: no Slack token, no network.
 
@@ -47,11 +51,46 @@ if [[ "${1:-}" != "--force" && -f "$stamp" && "$(< "$stamp")" == "$fingerprint" 
   exit 0
 fi
 
+# "candidates decoded failures messages", or non-zero when doctor's output can't be read.
+counts() {
+  slacrawl --json doctor 2> /dev/null | jq -er '
+    [(.desktop_source.indexeddb | .candidate_count, .decoded_blob_count, .decode_failure_count), .status.messages]
+    | if all(type == "number") then join(" ") else error("missing count") end' 2> /dev/null
+}
+
+before=$(counts) || before=""
+
 if ! output=$(slacrawl --no-color sync --source wiretap 2>&1); then
   log "error: sync failed" >&2
   echo "$output" >&2
   exit 1
 fi
 
-echo "$fingerprint" > "$stamp"
 log "synced:$(grep -m1 'messages=' <<< "$output" || true)"
+
+warnings=()
+if [[ -z "$before" ]]; then
+  warnings+=("couldn't read the counts from slacrawl doctor before the sync")
+fi
+if ! after=$(counts); then
+  warnings+=("couldn't read the counts from slacrawl doctor after the sync")
+else
+  read -r candidates decoded failures messages <<< "$after"
+  ((candidates == 0)) && warnings+=("found no message blobs in Slack's saved state")
+  ((decoded < candidates)) && warnings+=("decoded only $decoded of $candidates message blobs")
+  ((failures > 0)) && warnings+=("failed to decode $failures message blobs")
+  ((messages == 0)) && warnings+=("the archive has no messages")
+  if [[ -n "$before" ]]; then
+    previous="${before##* }"
+    ((messages < previous)) && warnings+=("the archive went from $previous messages to $messages")
+  fi
+fi
+
+if ((${#warnings[@]} > 0)); then
+  for warning in "${warnings[@]}"; do
+    log "warning: $warning" >&2
+  done
+  exit 3
+fi
+
+echo "$fingerprint" > "$stamp"
