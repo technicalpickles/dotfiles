@@ -48,9 +48,18 @@
     "mill-trial": {
       "transport": "stdio",
       "command": "sh",
-      "args": ["-c", "exec \"$HOME/github.com/technicalpickles/brined-almanac/scripts/mill-mcp\" mill-trial"],
+      "args": [
+        "-c",
+        "exec \"$HOME/github.com/technicalpickles/brined-almanac/scripts/mill-mcp\" mill-trial",
+      ],
       // Only the home Mac has that VM.
-      "excludeRoles": ["work", "work-coder", "container", "coi-host", "claude-code-remote"],
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
     },
   },
 }
