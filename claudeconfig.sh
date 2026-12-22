@@ -81,6 +81,8 @@ setup_claude_directory() {
   link "claude/ccline/config.toml" "$HOME/.claude/ccline/config.toml"
   link "claude/ccline/models.toml" "$HOME/.claude/ccline/models.toml"
 
+  link_steading_skills
+
   # pstack model overrides (loaded via the @ include in claude/CLAUDE.md; pstack
   # reads its session hook setting from the same path).
   link "claude/pstack-models.md" "$HOME/.claude/pstack-models.md"
@@ -116,6 +118,34 @@ setup_claude_directory() {
     ln -s "$pt_rules" "$pt_rules_link"
     echo "  ✓ pickletown rules nested at ~/.claude/rules/pickletown"
   fi
+}
+
+# Skills for driving almanac, farmhand and mill from any session, home only.
+# They live in their own repos' checkouts, so a `git pull` there updates them.
+link_steading_skills() {
+  local source name target
+  for source in \
+    "$HOME/github.com/technicalpickles/brined-almanac/.claude/skills/almanac-lead" \
+    "$HOME/github.com/technicalpickles/brined-almanac/.claude/skills/mill-lead" \
+    "$HOME/github.com/steading-ai/mill/plugin/mill/skills/mill"; do
+    name="$(basename "$source")"
+    target="$HOME/.claude/skills/$name"
+    if [ "$ROLE" != home ]; then
+      if [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+        rm "$target"
+        echo "  - $name skill unlinked (role '$ROLE')"
+      fi
+    elif [ ! -f "$source/SKILL.md" ]; then
+      echo "  - $name skill not found at $source, skipping"
+    elif [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+      echo "  ✓ $name skill already linked"
+    elif [ -e "$target" ] || [ -L "$target" ]; then
+      echo "  ⚠ $target points elsewhere, leaving alone"
+    else
+      ln -s "$source" "$target"
+      echo "  ✓ $name skill linked"
+    fi
+  done
 }
 
 # Symlink claude/rules/*.md into ~/.claude/rules/ individually (not as one
