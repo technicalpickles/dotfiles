@@ -152,6 +152,8 @@ To add a new gate, add a predicate to `functions.sh` and a matching loop in `sym
 
 Moving a plist between gates (e.g. top-level -> `arm64-macos/`) leaves behind a dangling `~/Library/LaunchAgents` symlink pointing at the old path. `symlinks.sh` detects these and repoints them to the plist's new location, then force-reloads via `launchctl unload`/`load`. This reload is necessary because a reboot alone isn't enough: launchd caches the already-loaded job in memory and won't notice the plist moved until its next full re-scan, which can itself silently fail if the symlink is still dangling at that point.
 
+To retire a job, delete its plist. The next `symlinks.sh` run on each machine unloads the job and removes the link. Dangling links that point outside this repo only get a warning.
+
 ## Role-gated agents
 
 Agents that only make sense for one `DOTPICKLES_ROLE` (see [doc/architecture.md](../doc/architecture.md)) live in a subdirectory whose name matches a role predicate in `functions.sh`:

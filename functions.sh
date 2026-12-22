@@ -175,7 +175,8 @@ link() {
 # plist moved (e.g. a platform-gating move like LaunchAgents/foo.plist ->
 # LaunchAgents/arm64-macos/foo.plist). Repoint them and force launchd to
 # reload, since launchd runs an already-loaded job from memory and won't
-# notice the plist moved until the next full re-scan (reboot).
+# notice the plist moved until the next full re-scan (reboot). A plist that was
+# deleted from the repo gets its job unloaded and its link removed.
 repoint_dangling_launchagents() {
   local agents_dir="$HOME/Library/LaunchAgents"
   [ -d "$agents_dir" ] || return 0
@@ -195,8 +196,21 @@ repoint_dangling_launchagents() {
       current_repo_path="$(find "$DIR/LaunchAgents" -maxdepth 1 -name "$name" -type f)"
     fi
 
+    if [ -z "$current_repo_path" ] && running_home_role && [ -d "$DIR/LaunchAgents/home" ]; then
+      current_repo_path="$(find "$DIR/LaunchAgents/home" -maxdepth 1 -name "$name" -type f)"
+    fi
+
     if [ -z "$current_repo_path" ]; then
-      echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+      case "$(readlink "$target")" in
+        "$DIR"/LaunchAgents/* | "$(cd "$DIR" && pwd -P)"/LaunchAgents/* | "$HOME"/.pickles/LaunchAgents/*)
+          echo "🧹 $name is gone from the repo, unloading it and removing the link"
+          launchctl bootout "gui/$UID/${name%.plist}" 2> /dev/null || true
+          rm "$target"
+          ;;
+        *)
+          echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+          ;;
+      esac
       continue
     fi
 
