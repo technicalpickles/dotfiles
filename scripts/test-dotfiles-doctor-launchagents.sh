@@ -40,11 +40,12 @@ bad() {
   fail=1
 }
 
-# What the fake sysctl reports as the last wake: long ago unless a case changes it.
+# What the fake sysctl reports as the last wake and boot: long ago unless a case changes it.
 mkdir -p "$tmp/fakebin"
-printf '#!/bin/sh\necho "{ sec = $(cat "%s/woke"), usec = 0 } fake"\n' "$tmp" > "$tmp/fakebin/sysctl"
+printf '#!/bin/sh\necho "{ sec = $(cat "%s/$2"), usec = 0 } fake"\n' "$tmp" > "$tmp/fakebin/sysctl"
 chmod +x "$tmp/fakebin/sysctl"
-echo 1000 > "$tmp/woke"
+echo 1000 > "$tmp/kern.waketime"
+echo 1000 > "$tmp/kern.boottime"
 
 # make_case <case> <plist body> [subdir]: a tree with one job, linked into its HOME.
 make_case() {
@@ -139,7 +140,7 @@ make_case not-killed "$(args 'true')$at_load"
 make_case keepalive-down "$(args 'exit 0')$keepalive"
 make_case keepalive-up "$(args 'exec sleep 300')$keepalive"
 # --- staleness ---
-for name in stale fresh never-succeeded newly-linked just-woke; do
+for name in stale fresh never-succeeded newly-linked just-woke just-booted; do
   make_case "$name" "$(args 'exit 0')$daily"
 done
 # --- schedules ---
@@ -151,14 +152,14 @@ make_case weekly "$(args 'exit 0')$(calendar '<dict><key>Weekday</key><integer>7
 make_case home-job "$(args 'exit 0')$at_load" home
 
 load is-loaded exit-1 exit-0 killed not-killed keepalive-down keepalive-up \
-  stale fresh never-succeeded newly-linked just-woke day-key hour-keys quarter-hourly weekly
+  stale fresh never-succeeded newly-linked just-woke just-booted day-key hour-keys quarter-hourly weekly
 for name in is-loaded exit-1 exit-0 killed not-killed; do ran "$name"; done
 ran keepalive-down
 
 stamp() {
   echo "$tmp/$1/home/.local/state/launchagents/$prefix-$1"
 }
-for name in stale just-woke; do touch -t "$(/bin/date -v-3d +%Y%m%d%H%M)" "$(stamp "$name")"; done
+for name in stale just-woke just-booted; do touch -t "$(/bin/date -v-3d +%Y%m%d%H%M)" "$(stamp "$name")"; done
 touch "$(stamp fresh)"
 touch -h -t "$(/bin/date -v-3d +%Y%m%d%H%M)" "$tmp/never-succeeded/home/Library/LaunchAgents/$prefix-never-succeeded.plist"
 
@@ -174,9 +175,13 @@ doctor stale 1 "stale: last success 3d ago (max gap 1d)"
 doctor fresh 0 "loaded, last success"
 doctor never-succeeded 1 "no recorded success (reload it?)"
 doctor newly-linked 0 "loaded, no success recorded yet (max gap 1d)"
-date +%s > "$tmp/woke"
+date +%s > "$tmp/kern.waketime"
 doctor just-woke 0 "loaded, last success 3d ago (max gap 1d)"
-echo 1000 > "$tmp/woke"
+echo 1000 > "$tmp/kern.waketime"
+# Two hours up: past the wake grace, but a daily job hasn't had its slot yet.
+echo $(($(date +%s) - 7200)) > "$tmp/kern.boottime"
+doctor just-booted 0 "loaded, last success 3d ago (max gap 1d)"
+echo 1000 > "$tmp/kern.boottime"
 doctor day-key 1 "can't judge this job: unsupported StartCalendarInterval key: Day"
 doctor hour-keys 0 "loaded, no success recorded yet (max gap 15h)"
 doctor quarter-hourly 0 "loaded, no success recorded yet (max gap 15m)"

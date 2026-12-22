@@ -60,7 +60,7 @@ Health-check for this dotfiles repo's install state. Reports pass/fail for:
   - LaunchAgent job health (macOS only): loaded; a KeepAlive job is running;
     otherwise the last run didn't exit non-zero or die to a signal; a scheduled
     job succeeded within twice the largest gap between its runs, as recorded by
-    bin/launchagent-run (not judged for up to 1h after waking from sleep)
+    bin/launchagent-run (not judged for up to 1h after waking, or before the first run after a boot)
   - basic tool availability (git, mise, brew)
 
 Read-only -- never repoints or creates anything. Exits 0 if all checks pass,
@@ -113,7 +113,7 @@ check_directory_symlinks() {
   local abs_dir="$DOTFILES_DIR/$directory"
   [ -d "$abs_dir" ] || return 0
 
-  local -a skip=(config home config/fish config/1password)
+  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
   local entry linkable target display_target expected_source should_skip s
 
   for entry in $(find_targets "$abs_dir"); do
@@ -214,10 +214,11 @@ duration() {
   fi
 }
 
-seconds_since_wake() {
-  local woke
-  woke=$(sysctl -n kern.waketime 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')
-  echo $(($(date +%s) - ${woke:-0}))
+# seconds_since <kern.waketime|kern.boottime>
+seconds_since() {
+  local at
+  at=$(sysctl -n "$1" 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')
+  echo $(($(date +%s) - ${at:-0}))
 }
 
 check_launchagent_job() {
@@ -288,10 +289,11 @@ check_launchagent_job() {
     since=$(/usr/bin/stat -f %m "$link" 2> /dev/null || echo 0)
   fi
   age=$(($(date +%s) - since))
-  # Runs missed during sleep fire after wake, so give them a moment.
+  # Runs missed during sleep fire after wake, so give them a moment. Runs missed
+  # while powered off never fire, so after a boot wait for the next one.
   grace=$((gap < 3600 ? gap : 3600))
 
-  if ((age > 2 * gap && $(seconds_since_wake) >= grace)); then
+  if ((age > 2 * gap && $(seconds_since kern.waketime) >= grace && $(seconds_since kern.boottime) >= gap)); then
     if [[ -e "$stamp" ]]; then
       check_fail "$label -> stale: last success $(duration "$age") ago ($every)" "$hint"
     else
