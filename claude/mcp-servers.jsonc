@@ -42,5 +42,24 @@
       // No LaunchAgent (or vault) in a Coder workspace or the cloud.
       "excludeRoles": ["work-coder", "claude-code-remote"],
     },
+    // mill's tools for the sandbox VM, over orb (brined-almanac
+    // docs/runbooks/mill-runner.md). The real mill-runner VM is left out on
+    // purpose. sh expands $HOME, which `claude mcp add` stores as written.
+    "mill-trial": {
+      "transport": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec \"$HOME/github.com/technicalpickles/brined-almanac/scripts/mill-mcp\" mill-trial",
+      ],
+      // Only the home Mac has that VM.
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
+    },
   },
 }
