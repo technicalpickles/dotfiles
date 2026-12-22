@@ -47,6 +47,7 @@ Loads the role-scoped agent SSH keys ([ADR 0031](../doc/adr/0031-role-scoped-age
 **What it does:**
 
 - Runs `bin/load-agent-ssh-keys`, which `ssh-add --apple-use-keychain`s every `~/.ssh/agents/*/id_ed25519` that isn't already in the agent, skipping keys Automic Vault's agent serves ([ADR 0059](../doc/adr/0059-automic-vault-for-git-signing-and-agent-ssh.md)). On AV machines it's effectively a no-op, and launchd jobs that sign or push go through AV, which may fail closed without a Verified Launcher.
+- At login it can run before AV's socket is up, so on a machine where ssh uses AV's agent, a key with no private file is retried for up to 60s
 - `RunAtLoad` only -- launchd's agent is per-login-session, so one load at session start covers every scheduled job for that session
 - Logs to `/tmp/com.technicalpickles.agent-ssh-keys.{out,err}`
 
@@ -137,6 +138,7 @@ Archives Slack Desktop's cached messages into `~/.slacrawl/slacrawl.db` with [sl
 - Runs `bin/slacrawl-sync` at 12:00 and 21:00. It reads local files only, with no Slack token
 - Skips the sync when Slack's saved messages haven't changed, because each sync grows the database by about 0.5MB even with nothing new. `slacrawl-sync --force` syncs anyway
 - Logs counts, never message text, to `/tmp/com.technicalpickles.slacrawl-sync.{out,err}`
+- Exits 3 with a warning when the counts from `slacrawl --json doctor` look wrong (blobs not decoded, no messages, fewer than before), and syncs again next run
 
 **Prerequisites:**
 
@@ -260,6 +262,14 @@ Check:
 rm ~/Library/LaunchAgents/<label>.plist
 ```
 
+## Checking health
+
+`bin/dotfiles-doctor` fails when an agent isn't loaded, its last run exited non-zero or died to a signal, or a `KeepAlive` agent isn't running. For a scheduled agent it also fails when the last success is older than twice the largest gap between runs.
+
+launchd keeps no record of the last success, so scheduled agents run through `bin/launchagent-run <label> <command...>`, which touches `~/.local/state/launchagents/<label>` when the command exits 0. An agent with no stamp is measured from when its plist was linked. Staleness isn't judged just after waking from sleep, for as long as the gap between runs, up to an hour.
+
+After a plist changes, reload the agent (`./launchagents.sh reload <label>`): launchd runs the copy it already has in memory, so the doctor reports `no recorded success (reload it?)` until you do.
+
 ## Creating New Agents
 
 1. **Create a plist file** in this directory following the naming convention:
@@ -279,14 +289,27 @@ rm ~/Library/LaunchAgents/<label>.plist
    <string>/tmp/com.technicalpickles.{name}.err</string>
    ```
 
-4. **Test thoroughly** before committing:
+4. **Run a scheduled agent through the wrapper**, with its own `Label` (`scripts/test-launchagent-run.sh` fails otherwise):
+
+   ```xml
+   <key>ProgramArguments</key>
+   <array>
+       <string>/bin/bash</string>
+       <string>-c</string>
+       <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.{name} $HOME/.pickles/bin/{name}</string>
+   </array>
+   ```
+
+   The doctor reads `StartInterval` and `StartCalendarInterval` with `Minute`, `Hour` and `Weekday`. It fails on `Day`, `Month` or a `KeepAlive` dictionary until it learns them.
+
+5. **Test thoroughly** before committing:
 
    - Validate plist syntax: `plutil -lint your-file.plist`
    - Load and test: `./launchagents.sh load {name}`
    - Check logs after loading
    - Test after a full reboot
 
-5. **Document it** in this README
+6. **Document it** in this README
 
 ## Key Properties Reference
 

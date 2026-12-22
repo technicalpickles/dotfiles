@@ -11,6 +11,9 @@
 #
 set -euo pipefail
 
+# npx comes from mise's node, which launchd's PATH doesn't have.
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+
 CACHE_DIR="${HOME}/.claude/powerline/usage"
 CACHE_FILE="${CACHE_DIR}/ccusage-daily.json"
 LOCK_FILE="${CACHE_DIR}/.ccusage-refresh.lock"
@@ -34,7 +37,7 @@ show_status() {
 
     # Show today's cost if available
     local today=$(date +%Y-%m-%d)
-    local cost=$(jq -r --arg date "$today" '.daily[] | select(.date == $date) | .totalCost // 0' "$CACHE_FILE" 2> /dev/null || echo "0")
+    local cost=$(jq -r --arg date "$today" '.daily[] | select((.period // .date) == $date) | .totalCost // 0' "$CACHE_FILE" 2> /dev/null || echo "0")
     printf "Today's cost: \$%.2f\n" "$cost"
   else
     echo "Cache file does not exist"
@@ -68,25 +71,30 @@ refresh_cache() {
   log "Starting ccusage refresh (since: $SINCE_DATE)"
 
   local tmp_file="${CACHE_FILE}.tmp"
+  local err_file="${CACHE_FILE}.err"
   local start_time=$(date +%s)
 
   # Run ccusage and capture output
-  if npx ccusage@latest daily --offline --since "$SINCE_DATE" --json > "$tmp_file" 2> /dev/null; then
+  if npx ccusage@latest daily --offline --since "$SINCE_DATE" --json > "$tmp_file" 2> "$err_file"; then
     local end_time=$(date +%s)
     local duration=$((end_time - start_time))
 
     # Validate JSON before replacing cache
     if jq empty "$tmp_file" 2> /dev/null; then
       mv "$tmp_file" "$CACHE_FILE"
+      rm -f "$err_file"
       log "Refresh completed in ${duration}s"
     else
       log "ERROR: Invalid JSON output from ccusage"
-      rm -f "$tmp_file"
+      echo "ccusage-refresh: invalid JSON output from ccusage" >&2
+      rm -f "$tmp_file" "$err_file"
       exit 1
     fi
   else
-    log "ERROR: ccusage command failed"
-    rm -f "$tmp_file"
+    log "ERROR: ccusage command failed: $(< "$err_file")"
+    echo "ccusage-refresh: ccusage command failed" >&2
+    cat "$err_file" >&2
+    rm -f "$tmp_file" "$err_file"
     exit 1
   fi
 }

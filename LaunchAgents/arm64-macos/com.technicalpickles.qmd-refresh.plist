@@ -8,7 +8,7 @@
     <array>
         <string>/bin/bash</string>
         <string>-c</string>
-        <string>$HOME/.pickles/bin/qmd update &amp;&amp; $HOME/.pickles/bin/qmd embed</string>
+        <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.qmd-refresh /bin/bash -c '$HOME/.pickles/bin/qmd update &amp;&amp; $HOME/.pickles/bin/qmd embed'</string>
     </array>
     <key>StartCalendarInterval</key>
     <array>

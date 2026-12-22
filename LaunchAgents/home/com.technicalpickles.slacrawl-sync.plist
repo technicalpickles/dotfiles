@@ -9,7 +9,7 @@
     <array>
         <string>/bin/bash</string>
         <string>-c</string>
-        <string>exec $HOME/.pickles/bin/slacrawl-sync</string>
+        <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.slacrawl-sync $HOME/.pickles/bin/slacrawl-sync</string>
     </array>
 
     <!-- Twice a day. A slot missed while asleep fires on wake. -->

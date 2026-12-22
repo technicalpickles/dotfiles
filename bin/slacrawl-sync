@@ -9,6 +9,10 @@
 # even when there is nothing new, and slacrawl has no compaction for it.
 # --force syncs anyway.
 #
+# A sync can exit 0 and still have missed messages, so the counts from
+# `slacrawl --json doctor` are checked afterwards. If they look wrong it warns,
+# exits 3 and doesn't remember the run, so it keeps warning until a sync looks right.
+#
 # Run twice a day by LaunchAgents/home/com.technicalpickles.slacrawl-sync.plist.
 # Reads local files only: no Slack token, no network.
 
@@ -20,6 +24,7 @@ export PATH="$HOME/.local/share/mise/shims:/usr/bin:/bin:/usr/sbin:/sbin"
 
 slack_state="$HOME/Library/Application Support/Slack/IndexedDB"
 stamp="$HOME/.slacrawl/last-sync-fingerprint"
+good_count="$HOME/.slacrawl/last-good-message-count"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
@@ -47,11 +52,44 @@ if [[ "${1:-}" != "--force" && -f "$stamp" && "$(< "$stamp")" == "$fingerprint" 
   exit 0
 fi
 
+# "candidates decoded failures messages", or non-zero when doctor's output can't be read.
+counts() {
+  slacrawl --json doctor 2> /dev/null | jq -er '
+    [(.desktop_source.indexeddb | .candidate_count, .decoded_blob_count, .decode_failure_count), .status.messages]
+    | if all(type == "number") then join(" ") else error("missing count") end' 2> /dev/null
+}
+
+# Forget the last good run first, so a failed or warned --force isn't skipped over.
+rm -f "$stamp"
+
 if ! output=$(slacrawl --no-color sync --source wiretap 2>&1); then
   log "error: sync failed" >&2
   echo "$output" >&2
   exit 1
 fi
 
-echo "$fingerprint" > "$stamp"
 log "synced:$(grep -m1 'messages=' <<< "$output" || true)"
+
+warnings=()
+if ! after=$(counts); then
+  warnings+=("couldn't read the counts from slacrawl doctor")
+else
+  read -r candidates decoded failures messages <<< "$after"
+  ((candidates == 0)) && warnings+=("found no message blobs in Slack's saved state")
+  ((decoded < candidates)) && warnings+=("decoded only $decoded of $candidates message blobs")
+  ((failures > 0)) && warnings+=("failed to decode $failures message blobs")
+  ((messages == 0)) && warnings+=("the archive has no messages")
+  if [[ -f "$good_count" ]] && ((messages < $(< "$good_count"))); then
+    warnings+=("the archive went from $(< "$good_count") messages to $messages (if you purged it, delete $good_count)")
+  fi
+fi
+
+if ((${#warnings[@]} > 0)); then
+  for warning in "${warnings[@]}"; do
+    log "warning: $warning" >&2
+  done
+  exit 3
+fi
+
+echo "$messages" > "$good_count"
+echo "$fingerprint" > "$stamp"

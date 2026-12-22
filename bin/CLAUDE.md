@@ -17,7 +17,8 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/safari-reading-list`: export Safari's Reading List (needs Full Disk Access for the terminal)
 - `bin/task-sync-status`: last result of the `com.technicalpickles.task-sync` LaunchAgent
 - `bin/slacrawl-sync`: archive Slack Desktop's cached messages with slacrawl, skipping when nothing changed (LaunchAgent `com.technicalpickles.slacrawl-sync`, twice a day)
-- `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgents, tools)
+- `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgent links and whether each job is working, tools)
+- `bin/launchagent-run <label> <command...>`: stamps `~/.local/state/launchagents/<label>` when the command succeeds, so the doctor can tell a scheduled job has gone stale. Every scheduled LaunchAgent runs through it
 - `bin/yt-digest`: video transcript plus on-screen slide text into one `full_context.md` (`uv run --script`)
 - `bin/skift-import-taskwarrior`: one-shot `task export` to skift importer (stdlib Python). `--dry-run` (default) prints per-project counts and what could not be mapped, `--plan FILE` writes the JSON requests, `--apply --address URL` sends them and writes a uuid to `project#N` map file. Tests: `python3 scripts/test-skift-import-taskwarrior.py`
 - `bin/skift-tw-uuids`: one-shot, gives each imported node a resolved `taskwarrior: <uuid>` comment from the map file so `skift search <uuid>` finds it ([ADR 0072](../doc/adr/0072-skift-replaces-taskwarrior.md)). Idempotent, `--dry-run` reads only
