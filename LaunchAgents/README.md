@@ -260,6 +260,14 @@ Check:
 rm ~/Library/LaunchAgents/<label>.plist
 ```
 
+## Checking health
+
+`bin/dotfiles-doctor` fails when an agent isn't loaded, its last run exited non-zero or died to a signal, or a `KeepAlive` agent isn't running. For a scheduled agent it also fails when the last success is older than twice the largest gap between runs.
+
+launchd keeps no record of the last success, so scheduled agents run through `bin/launchagent-run <label> <command...>`, which touches `~/.local/state/launchagents/<label>` when the command exits 0. An agent with no stamp is measured from when its plist was linked. Staleness isn't judged just after waking from sleep, for as long as the gap between runs, up to an hour.
+
+After a plist changes, reload the agent (`./launchagents.sh reload <label>`): launchd runs the copy it already has in memory, so the doctor reports `no recorded success (reload it?)` until you do.
+
 ## Creating New Agents
 
 1. **Create a plist file** in this directory following the naming convention:
@@ -279,14 +287,27 @@ rm ~/Library/LaunchAgents/<label>.plist
    <string>/tmp/com.technicalpickles.{name}.err</string>
    ```
 
-4. **Test thoroughly** before committing:
+4. **Run a scheduled agent through the wrapper**, with its own `Label` (`scripts/test-launchagent-run.sh` fails otherwise):
+
+   ```xml
+   <key>ProgramArguments</key>
+   <array>
+       <string>/bin/bash</string>
+       <string>-c</string>
+       <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.{name} $HOME/.pickles/bin/{name}</string>
+   </array>
+   ```
+
+   The doctor reads `StartInterval` and `StartCalendarInterval` with `Minute`, `Hour` and `Weekday`. It fails on `Day`, `Month` or a `KeepAlive` dictionary until it learns them.
+
+5. **Test thoroughly** before committing:
 
    - Validate plist syntax: `plutil -lint your-file.plist`
    - Load and test: `./launchagents.sh load {name}`
    - Check logs after loading
    - Test after a full reboot
 
-5. **Document it** in this README
+6. **Document it** in this README
 
 ## Key Properties Reference
 
