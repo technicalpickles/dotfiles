@@ -10,7 +10,7 @@
         <string>/bin/bash</string>
         <string>-l</string>
         <string>-c</string>
-        <string>~/.pickles/bin/ccusage-refresh</string>
+        <string>exec ~/.pickles/bin/launchagent-run com.pickles.ccusage-refresh ~/.pickles/bin/ccusage-refresh</string>
     </array>
 
     <key>StartCalendarInterval</key>
