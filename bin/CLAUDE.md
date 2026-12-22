@@ -41,7 +41,6 @@ Spotlight stays enabled (Alfred needs it) with specific directories excluded. Se
 
 ## Claude Code and Agent Utilities
 
-- `bin/claude-spend-today`: today's Claude spend from the ccusage cache (tmux status bar)
 - `bin/claude-status-line`: status line wrapper around claude-powerline
 - `bin/claude-ollama`: launch Claude Code on an Ollama model
 - `bin/claude-permissions`: query permissions across all Claude Code config locations
@@ -49,7 +48,6 @@ Spotlight stays enabled (Alfred needs it) with specific directories excluded. Se
 - `bin/claude-taskwarrior-freeze-hook`: PreToolUse hook on `task` (wired in `claude/roles/home.jsonc`); denies taskwarrior write subcommands now that skift is the backlog, lets reads and `task sync` through (ADR 0072). Tests: `scripts/test-taskwarrior-freeze-hook.sh`
 - `bin/claude-with`: run Claude with a named, isolated `CLAUDE_CONFIG_DIR`
 - `bin/claude-headless`: run a nested `claude` in a detached tmux with a clean `env -i`; needs the sandbox off (exit 3 if not). Tests: `scripts/test-claude-headless.sh`; rule: `claude/rules/nested-claude.md`
-- `bin/ccusage-refresh`: refresh the ccusage cache (LaunchAgent, every 5 min)
 - `bin/tmux-auto-rename-session`: name tmux sessions after their directory
 - `bin/setup-agent-ssh-key`, `bin/check-agent-ssh-key`: create and validate a per-role agent SSH identity ([ADR 0031](../doc/adr/0031-role-scoped-agent-git-identity.md))
 - `bin/load-agent-ssh-keys`: load agent keys into launchd's ssh-agent at login so scheduled jobs can sign
