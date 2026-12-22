@@ -28,7 +28,7 @@ refresh() {
   rc=$?
 }
 
-# jq isn't on the narrow PATH everywhere (it is on macOS and ubuntu).
+# The script also needs jq: /usr/bin has it on macOS and GitHub's ubuntu runners.
 fake_npx "echo '{\"daily\":[]}'"
 refresh
 [[ $rc -eq 0 ]] || bad "expected success with npx only in mise's shims, got $rc: $err"
