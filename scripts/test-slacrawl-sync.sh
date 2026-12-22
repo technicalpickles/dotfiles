@@ -25,17 +25,15 @@ new_case() {
   echo "one" > "$blob"
 
   printf '#!/bin/sh\necho v24.0.0\n' > "$shims/node"
-  # doctor prints $HOME/before until a sync has run, then $HOME/after.
   cat > "$shims/slacrawl" << 'SH'
 #!/usr/bin/env bash
 case "$*" in
   --version) echo "slacrawl fake" ;;
   "--json doctor")
-    if [[ -e "$HOME/did-sync" ]]; then cat "$HOME/after"; else cat "$HOME/before"; fi
+    cat "$HOME/doctor.json"
     ;;
   "--no-color sync --source wiretap")
     echo sync >> "$HOME/syncs"
-    touch "$HOME/did-sync"
     if [[ -e "$HOME/sync-fails" ]]; then
       echo "boom: database is locked"
       exit 1
@@ -53,18 +51,16 @@ SH
     printf '#!/bin/sh\nshift 2\nexec /usr/bin/stat -c "%%n %%s %%Y" "$@"\n' > "$shims/stat"
   fi
   chmod +x "$shims"/*
-  doctor_says before 7 7 0 100
-  doctor_says after 7 7 0 100
+  doctor_says 7 7 0 100
 }
 
-# doctor_says <before|after> <candidates> <decoded> <failures> <messages>
+# doctor_says <candidates> <decoded> <failures> <messages>
 doctor_says() {
   printf '{"desktop_source":{"indexeddb":{"candidate_count":%s,"decoded_blob_count":%s,"decode_failure_count":%s}},"status":{"messages":%s}}\n' \
-    "$2" "$3" "$4" "$5" > "$HOME/$1"
+    "$1" "$2" "$3" "$4" > "$HOME/doctor.json"
 }
 
 run() {
-  rm -f "$HOME/did-sync"
   out=$("$root/bin/slacrawl-sync" "$@" 2> "$HOME/stderr")
   rc=$?
   err=$(cat "$HOME/stderr")
@@ -118,7 +114,7 @@ warns() {
   new_case "$1"
   local message="$2"
   shift 2
-  doctor_says after "$@"
+  doctor_says "$@"
   run
   expect 3 1
   [[ "$err" == *"warning: $message"* ]] || bad "expected 'warning: $message', got: $err"
@@ -130,35 +126,40 @@ warns() {
 warns short-decode "decoded only 6 of 7 message blobs" 7 6 0 100
 warns decode-failures "failed to decode 2 message blobs" 7 7 2 100
 warns no-candidates "found no message blobs" 0 0 0 100
-new_case no-messages
-doctor_says before 7 7 0 0
-doctor_says after 7 7 0 0
-run
-expect 3 1
-[[ "$err" == *"warning: the archive has no messages"* ]] || bad "expected the empty archive warning, got: $err"
+warns no-messages "the archive has no messages" 7 7 0 0
 
+# The drop has to keep warning, or the next scheduled run would turn the job green again.
 new_case fewer-messages
-doctor_says after 7 7 0 99
-run
-expect 3 1
-[[ "$err" == *"warning: the archive went from 100 messages to 99"* ]] || bad "expected the shrink warning, got: $err"
-[[ ! -e "$stamp" ]] || bad "a warned run must not be remembered"
-
-for side in before after; do
-  for garbage in 'not json' '{"status":{"messages":100}}'; do
-    new_case "unreadable-$side-${#garbage}"
-    echo "$garbage" > "$HOME/$side"
-    run
-    expect 3 1
-    [[ "$err" == *"warning: couldn't read the counts from slacrawl doctor $side the sync"* ]] || bad "expected the unreadable warning, got: $err"
-    [[ ! -e "$stamp" ]] || bad "a warned run must not be remembered"
-  done
-done
-
-new_case more-messages
-doctor_says after 7 7 0 150
 run
 expect 0 1
+echo "changed state" > "$blob"
+doctor_says 7 7 0 99
+for n in 2 3; do
+  run
+  expect 3 "$n"
+  [[ "$err" == *"warning: the archive went from 100 messages to 99"* ]] || bad "expected the shrink warning, got: $err"
+done
+doctor_says 7 7 0 150
+run
+expect 0 4
+
+new_case forced-run-warns
+run
+expect 0 1
+doctor_says 7 6 0 100
+run --force
+expect 3 2
+run
+expect 3 3
+
+for garbage in 'not json' '{"status":{"messages":100}}'; do
+  new_case "unreadable-${#garbage}"
+  echo "$garbage" > "$HOME/doctor.json"
+  run
+  expect 3 1
+  [[ "$err" == *"warning: couldn't read the counts from slacrawl doctor"* ]] || bad "expected the unreadable warning, got: $err"
+  [[ ! -e "$stamp" ]] || bad "a warned run must not be remembered"
+done
 
 [[ $fail -eq 0 ]] && echo "ok: slacrawl-sync"
 exit $fail
