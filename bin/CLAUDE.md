@@ -16,6 +16,7 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/herdr-lab`: an isolated herdr-app window and core for trying mods, layouts and core config without touching the real window (`up --local`, `do`, `shot`, `log-scan`, `check <mod dir>`). Needs the sandbox off. `bin/herdr-lab-core-config` gives the lab core its own `config.toml`; `bin/herdr-lab-seed` fills it with fake agents. Skill: `.claude/skills/verify-herdr-behavior` (pickleton's `verify-pickleton-herdr-behavior` builds on it)
 - `bin/safari-reading-list`: export Safari's Reading List (needs Full Disk Access for the terminal)
 - `bin/task-sync-status`: last result of the `com.technicalpickles.task-sync` LaunchAgent
+- `bin/slacrawl-sync`: archive Slack Desktop's cached messages with slacrawl, skipping when nothing changed (LaunchAgent `com.technicalpickles.slacrawl-sync`, twice a day)
 - `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgents, tools)
 - `bin/yt-digest`: video transcript plus on-screen slide text into one `full_context.md` (`uv run --script`)
 - `bin/skift-import-taskwarrior`: one-shot `task export` to skift importer (stdlib Python). `--dry-run` (default) prints per-project counts and what could not be mapped, `--plan FILE` writes the JSON requests, `--apply --address URL` sends them and writes a uuid to `project#N` map file. Tests: `python3 scripts/test-skift-import-taskwarrior.py`

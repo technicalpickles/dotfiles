@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#
+# Archive Slack Desktop's cached messages into ~/.slacrawl/slacrawl.db.
+#
+# Usage: slacrawl-sync [--force]
+#
+# Skips the run when Slack's saved state hasn't changed since the last good
+# sync: every sync appends ~2k rows to slacrawl's change journal (about 0.5MB)
+# even when there is nothing new, and slacrawl has no compaction for it.
+# --force syncs anyway.
+#
+# Run twice a day by LaunchAgents/home/com.technicalpickles.slacrawl-sync.plist.
+# Reads local files only: no Slack token, no network.
+
+set -euo pipefail
+
+# launchd's PATH has neither tool. slacrawl decodes messages with node, and
+# without it still exits 0 with most messages missing, so check for both.
+export PATH="$HOME/.local/share/mise/shims:/usr/bin:/bin:/usr/sbin:/sbin"
+
+slack_state="$HOME/Library/Application Support/Slack/IndexedDB"
+stamp="$HOME/.slacrawl/last-sync-fingerprint"
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+
+for tool in slacrawl node; do
+  if ! "$tool" --version > /dev/null 2>&1; then
+    log "error: $tool isn't runnable through mise" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d "$slack_state" ]]; then
+  log "error: no Slack Desktop state at $slack_state" >&2
+  exit 1
+fi
+
+# Messages live in the .blob files, one per workspace, rewritten as a set.
+# Taken before the sync, so a write during it triggers the next run.
+fingerprint=$(
+  find "$slack_state" -type f -path '*.blob/*' -exec stat -f '%N %z %m' {} + \
+    | sort | shasum -a 256 | cut -d' ' -f1
+)
+
+if [[ "${1:-}" != "--force" && -f "$stamp" && "$(< "$stamp")" == "$fingerprint" ]]; then
+  log "skipped: Slack's saved messages haven't changed"
+  exit 0
+fi
+
+if ! output=$(slacrawl --no-color sync --source wiretap 2>&1); then
+  log "error: sync failed" >&2
+  echo "$output" >&2
+  exit 1
+fi
+
+echo "$fingerprint" > "$stamp"
+log "synced:$(grep -m1 'messages=' <<< "$output" || true)"

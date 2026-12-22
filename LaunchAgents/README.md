@@ -126,6 +126,23 @@ Syncs Taskwarrior (TaskChampion) history to the personal sync server so tasks st
 
 - `~/.config/task/sync.rc` populated with real sync creds (written by `taskrc.sh` from `op://picklehome/TaskChampion Sync`)
 
+### `home/com.technicalpickles.slacrawl-sync.plist`
+
+Archives Slack Desktop's cached messages into `~/.slacrawl/slacrawl.db` with [slacrawl](https://github.com/openclaw/slacrawl), so older messages stay searchable after Slack drops them from its cache.
+
+**Role:** home only (gated by `running_home_role`; see "Role-gated agents" below).
+
+**What it does:**
+
+- Runs `bin/slacrawl-sync` at 12:00 and 21:00. It reads local files only, with no Slack token
+- Skips the sync when Slack's saved messages haven't changed, because each sync grows the database by about 0.5MB even with nothing new. `slacrawl-sync --force` syncs anyway
+- Logs counts, never message text, to `/tmp/com.technicalpickles.slacrawl-sync.{out,err}`
+
+**Prerequisites:**
+
+- `slacrawl` installed by mise (`config/mise/home/slacrawl.toml`), and `node`, which it needs to decode messages
+- `~/.slacrawl/config.toml`, created by `slacrawl init` and not managed here. Set `include_drafts = false` under `[slack.desktop]` before the first sync, or unsent drafts get archived too
+
 ## Setup
 
 The `install.sh` script automatically symlinks all `.plist` files from this directory to `~/Library/LaunchAgents/`. Plists in platform-gated subdirectories (e.g. `arm64-macos/`) are linked only when the host matches.
