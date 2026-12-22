@@ -37,7 +37,7 @@ show_status() {
 
     # Show today's cost if available
     local today=$(date +%Y-%m-%d)
-    local cost=$(jq -r --arg date "$today" '.daily[] | select(.date == $date) | .totalCost // 0' "$CACHE_FILE" 2> /dev/null || echo "0")
+    local cost=$(jq -r --arg date "$today" '.daily[] | select((.period // .date) == $date) | .totalCost // 0' "$CACHE_FILE" 2> /dev/null || echo "0")
     printf "Today's cost: \$%.2f\n" "$cost"
   else
     echo "Cache file does not exist"

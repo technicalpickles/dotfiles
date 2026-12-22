@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests that bin/ccusage-refresh finds mise's npx on a launchd-like PATH, and
-# says why when it fails.
+# says why when it fails, and that claude-spend-today can read the result.
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -40,6 +40,14 @@ refresh
 [[ "$err" == *"npm error network unreachable"* ]] || bad "npx's error should reach stderr, got: $err"
 grep -q "npm error network unreachable" "$cache/ccusage-refresh.log" || bad "npx's error should be logged"
 [[ "$(cat "$cache/ccusage-daily.json")" == '{"daily":[]}' ]] || bad "a failed run must keep the old cache"
+
+# ccusage names the day "period" now, "date" before. Either has to reach the display.
+for field in period date; do
+  fake_npx "echo '{\"daily\":[{\"$field\":\"$(date +%Y-%m-%d)\",\"totalCost\":7.12,\"totalTokens\":10}]}'"
+  refresh
+  shown=$("$root/bin/claude-spend-today")
+  [[ "$shown" == '$7.12' ]] || bad "expected \$7.12 from a .$field entry, got: $shown"
+done
 
 [[ $fail -eq 0 ]] && echo "ok: ccusage-refresh"
 exit $fail

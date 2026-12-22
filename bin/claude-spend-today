@@ -48,9 +48,9 @@ if [[ ! -f "$CACHE_FILE" ]]; then
   exit 0
 fi
 
-# Extract today's data from the daily array
+# Extract today's data from the daily array. ccusage renamed .date to .period.
 result=$(jq -r --arg date "$TODAY" '
-  .daily[] | select(.date == $date) | {
+  .daily[] | select((.period // .date) == $date) | {
     cost: .totalCost,
     tokens: .totalTokens
   }
