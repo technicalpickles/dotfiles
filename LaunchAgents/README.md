@@ -13,15 +13,6 @@ LaunchAgents are macOS's native way to run programs automatically at login or on
 
 ## Available Agents
 
-### `com.pickles.ccusage-refresh.plist`
-
-Keeps the ccusage cache warm for the tmux status bar's Claude spend (`bin/claude-spend-today`).
-
-**What it does:**
-
-- Runs `bin/ccusage-refresh` (via `~/.pickles/bin`, in a login shell) every 5 minutes, plus once at login
-- Logs to `/tmp/com.pickles.ccusage-refresh.{out,err}`; `ccusage-refresh --status` shows the cache's age and size
-
 ### `com.technicalpickles.karabiner-wake-fix.plist`
 
 Forces Karabiner's Core-Service daemon to restart immediately on wake instead of waiting

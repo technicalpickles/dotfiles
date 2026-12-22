@@ -24,7 +24,7 @@ mkdir -p "$bin"
 cp "$root/bin/launchagent-run" "$bin/"
 
 # Every fake records its call and exits with $tmp/status.
-for name in ccusage-refresh cbm-reindex qmd slacrawl-sync task; do
+for name in cbm-reindex qmd slacrawl-sync task; do
   printf '#!/bin/bash\necho "%s $*" >> "%s/calls"\nexit "$(cat "%s/status")"\n' "$name" "$tmp" "$tmp" > "$bin/$name"
   chmod +x "$bin/$name"
 done
