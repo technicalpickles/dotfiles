@@ -177,6 +177,7 @@ config/mise/config.toml
 # role-gated tool files, linked in by miseconfig.sh
 config/mise/conf.d/cursor-agent.toml
 config/mise/conf.d/skift.toml
+config/mise/conf.d/slacrawl.toml
 config/mise/conf.d/onepassword.toml
 config/mise/conf.d/cship.toml
 config/mise/conf.d/terminal.toml
