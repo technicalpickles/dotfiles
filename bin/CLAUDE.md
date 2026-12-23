@@ -45,6 +45,7 @@ Spotlight stays enabled (Alfred needs it) with specific directories excluded. Se
 - `bin/claude-ollama`: launch Claude Code on an Ollama model
 - `bin/claude-permissions`: query permissions across all Claude Code config locations
 - `bin/claude-deploy-quiet-hook`: PreToolUse hook on `just deploy-*` (wired in `claude/roles/home.jsonc`); returns `ask` when a Brent session was active in the last 5 minutes so auto mode prompts before restarting; `HOMELAB_DEPLOY_EVEN_IF_BUSY=1` in the command skips the check, and an unreachable host comes back as context, never a block (picklehome ADR 0003)
+- `bin/claude-memory-home-hook`: PostToolUse hook on Write, Edit and Bash (wired in `claude/roles/home.jsonc`); when a `type: feedback` auto-memory is saved, says where it loads and which wider homes to consider; never blocks. Tests: `scripts/test-memory-home-hook.sh`
 - `bin/claude-taskwarrior-freeze-hook`: PreToolUse hook on `task` (wired in `claude/roles/home.jsonc`); denies taskwarrior write subcommands now that skift is the backlog, lets reads and `task sync` through (ADR 0072). Tests: `scripts/test-taskwarrior-freeze-hook.sh`
 - `bin/claude-with`: run Claude with a named, isolated `CLAUDE_CONFIG_DIR`
 - `bin/claude-headless`: run a nested `claude` in a detached tmux with a clean `env -i`; needs the sandbox off (exit 3 if not). Tests: `scripts/test-claude-headless.sh`; rule: `claude/rules/nested-claude.md`

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Claude Code PostToolUse hook (Write|Edit|Bash). Auto-memory only loads in
+# sessions started in the same directory, so a correction about how to work
+# with Josh that lands there is lost everywhere else. When a call writes a
+# `type: feedback` memory, reply with where that memory loads and the homes
+# to consider first (claude/rules/working-style.md, "Build the lever").
+#
+# Context only: it never blocks or undoes the write.
+#
+# Wired from claude/roles/home.jsonc. Tested by scripts/test-memory-home-hook.sh.
+set -uo pipefail
+
+input=$(cat)
+# Runs on every Bash call, so leave before starting jq unless this can match.
+# Two checks, because the path and the content come in either order.
+[[ "$input" == *.claude/projects/*/memory/* && "$input" == *feedback* ]] || exit 0
+
+jq -c '
+  .tool_input as $ti
+  | (if .tool_name == "Bash" then ($ti.command // "") else ($ti.file_path // "") end) as $where
+  | (if .tool_name == "Bash" then ($ti.command // "") else ($ti.content // $ti.new_string // "") end) as $text
+  | ($where | capture("\\.claude/projects/(?<dir>[^/\\s]+)/memory/") // null) as $m
+  | if $m != null and ($text | test("(^|\\n)\\s*type: *feedback\\b")) then
+      {hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext:
+        ("This correction was saved to auto-memory, which only loads in sessions started in \($m.dir). If it would also hold in an unrelated repo, move it to the highest home that fits and delete the memory: a hook or check that catches the mistake; the skill that owns the step; a rule in dotfiles `claude/rules/` when it is about how to work with Josh; that repo'"'"'s CLAUDE.md when it is only true there. Keep it in memory only if it matters just for sessions started there.")}}
+    else empty end' <<< "$input" 2> /dev/null
+exit 0
