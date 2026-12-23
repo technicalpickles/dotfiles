@@ -5,7 +5,7 @@
   "minimumReleaseAge": "7 days",
   "mise": {
     "managerFilePatterns": [
-      "/^config/mise/(config|(conf\\.d|home)/[^/]+)\\.toml$/"
+      "/^config/mise/(config|(conf\\.d|home|macos|not-remote)/[^/]+)\\.toml$/"
     ]
   },
   "customManagers": [
@@ -15,6 +15,14 @@
       "managerFilePatterns": ["/^config/mise/(conf\\.d|home)/[^/]+\\.toml$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+version = \"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "description": "mise bootstrap version for the claude-code-remote role in install.sh. Keeps the tag's v prefix, which the jdx/mise release tags carry.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^install\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+MISE_VERSION=(?<currentValue>\\S+)"
       ]
     }
   ],

@@ -54,7 +54,7 @@ if [[ ! -S "$sock" ]]; then
 fi
 
 want=$(awk '{print $1, $2}' "$pub")
-if SSH_AUTH_SOCK="$sock" ssh-add -L 2> /dev/null | awk '{print $1, $2}' | grep -Fxq "$want"; then
+if grep -Fxq "$want" < <(SSH_AUTH_SOCK="$sock" ssh-add -L 2> /dev/null | awk '{print $1, $2}'); then
   say "Automic Vault serves $pub via $sock"
   echo "$sock"
   exit 0

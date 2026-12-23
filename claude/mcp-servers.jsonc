@@ -14,7 +14,10 @@
   //
   // Each entry key is the server name. Supported transports: "http" and "sse"
   // (take "url"), and "stdio" (takes "command" plus optional "args" array).
-  // Optional "excludeRoles" lists DOTPICKLES_ROLE values that skip the server.
+  // "excludeRoles" is required: the DOTPICKLES_ROLE values that skip the server,
+  // [] meaning every role. Omitting it fails scripts/test-exclude-roles.sh (CI
+  // job exclude-roles), so a new server can't land without deciding whether it
+  // runs on claude-code-remote.
   //
   // This file is public, so nothing here may name internal hosts. Servers that
   // do go under "mcpServers" in the private role overlay
@@ -27,14 +30,36 @@
     "codebase-memory-mcp": {
       "transport": "stdio",
       "command": "codebase-memory-mcp",
+      // Cloud: mise's bin dir isn't on the PATH Claude spawns servers with, and
+      // the hooks that make it useful are wired only in the home and work roles.
+      "excludeRoles": ["claude-code-remote"],
     },
     // qmd semantic search over the Obsidian vault. Served by the
     // com.technicalpickles.qmd-mcp LaunchAgent (localhost:18181, arm64 macOS).
     "qmd": {
       "transport": "http",
       "url": "http://localhost:18181/mcp",
-      // No LaunchAgent (or vault) in a Coder workspace.
-      "excludeRoles": ["work-coder"],
+      // No LaunchAgent (or vault) in a Coder workspace or the cloud.
+      "excludeRoles": ["work-coder", "claude-code-remote"],
+    },
+    // mill's tools for the sandbox VM, over orb (brined-almanac
+    // docs/runbooks/mill-runner.md). The real mill-runner VM is left out on
+    // purpose. sh expands $HOME, which `claude mcp add` stores as written.
+    "mill-trial": {
+      "transport": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec \"$HOME/github.com/technicalpickles/brined-almanac/scripts/mill-mcp\" mill-trial",
+      ],
+      // Only the home Mac has that VM.
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
     },
   },
 }

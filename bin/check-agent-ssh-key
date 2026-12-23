@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2088 # ~ in messages is display text
 set -uo pipefail
 
 # check-agent-ssh-key <role>
@@ -208,7 +209,7 @@ LOCAL_FP=$(ssh-keygen -lf "$PUB_PATH" | awk '{print $2}')
 # it. See LaunchAgents/README.md.
 if [[ -n "$AV_SOCK" ]]; then
   check_pass "Key served by Automic Vault's ssh agent ($AV_SOCK)"
-elif ssh-add -l 2> /dev/null | awk '{print $2}' | grep -Fxq "$LOCAL_FP"; then
+elif grep -Fxq "$LOCAL_FP" < <(ssh-add -l 2> /dev/null | awk '{print $2}'); then
   check_pass "Key loaded in ssh-agent (fingerprint: $LOCAL_FP)"
 else
   check_fail "Key not loaded in this shell's ssh-agent" \
@@ -223,14 +224,14 @@ fi
 has_scope() {
   local required="$1"
   local scopes="$2"
-  echo "$scopes" | grep -Fxq "$required" && return 0
+  grep -Fxq "$required" <<< "$scopes" && return 0
   if [[ "$required" == read:* ]]; then
     local suffix="${required#read:}"
-    echo "$scopes" | grep -Fxq "write:$suffix" && return 0
-    echo "$scopes" | grep -Fxq "admin:$suffix" && return 0
+    grep -Fxq "write:$suffix" <<< "$scopes" && return 0
+    grep -Fxq "admin:$suffix" <<< "$scopes" && return 0
   elif [[ "$required" == write:* ]]; then
     local suffix="${required#write:}"
-    echo "$scopes" | grep -Fxq "admin:$suffix" && return 0
+    grep -Fxq "admin:$suffix" <<< "$scopes" && return 0
   fi
   return 1
 }
@@ -281,7 +282,7 @@ compare_fp() {
   remote_fps=$(gh api "$endpoint" --jq '.[].key' 2> /dev/null | while IFS= read -r key; do
     [[ -n "$key" ]] && echo "$key" | ssh-keygen -lf - 2> /dev/null | awk '{print $2}'
   done)
-  if echo "$remote_fps" | grep -Fxq "$LOCAL_FP"; then
+  if grep -Fxq "$LOCAL_FP" <<< "$remote_fps"; then
     check_pass "$label registered on GitHub"
   else
     check_fail "$label not registered on GitHub" "Upload pub key at: $settings_url"
@@ -394,7 +395,7 @@ ssh_out=$(ssh -v -F /dev/null $PROBE_ID_OPTS \
   "${RELAY_OPT[@]}" \
   -T git@github.com 2>&1 || true)
 accepted_fp=$(echo "$ssh_out" | grep "Server accepts key:" | grep -oE 'SHA256:[A-Za-z0-9+/]+' | head -1)
-if echo "$ssh_out" | grep -q "successfully authenticated"; then
+if grep -q "successfully authenticated" <<< "$ssh_out"; then
   gh_user=$(echo "$ssh_out" | sed -n 's/^Hi \([^!]*\)!.*/\1/p')
   if [[ "$accepted_fp" == "$LOCAL_FP" ]]; then
     check_pass "SSH auth to github.com works with this key (as: $gh_user)"
@@ -404,7 +405,7 @@ if echo "$ssh_out" | grep -q "successfully authenticated"; then
   fi
 else
   check_fail "SSH auth to github.com failed" \
-    "$(echo "$ssh_out" | grep -iE 'denied|permission|error|fatal' | head -3)"
+    "$(grep -iE 'denied|permission|error|fatal' <<< "$ssh_out" | head -3)"
 fi
 
 # --- 8. Per-org SAML SSO authorization (work role only) ---
@@ -446,10 +447,10 @@ if [[ ${#SSO_ORG_PROBES[@]} -gt 0 ]]; then
     org="${probe%%:*}"
     repo="${probe#*:}"
     ls_out=$(GIT_SSH_COMMAND="$agent_ssh" git ls-remote "git@github.com:${repo}.git" HEAD 2>&1 || true)
-    if echo "$ls_out" | grep -q "enabled or enforced SAML SSO"; then
+    if grep -q "enabled or enforced SAML SSO" <<< "$ls_out"; then
       check_fail "$org: key not authorized for SAML SSO" \
         "Authorize at https://github.com/settings/keys -> Configure SSO -> $org"
-    elif echo "$ls_out" | grep -Eq "^[0-9a-f]{40}[[:space:]]+HEAD"; then
+    elif grep -Eq "^[0-9a-f]{40}[[:space:]]+HEAD" <<< "$ls_out"; then
       check_pass "$org: key authorized for SAML SSO (probed $repo)"
     else
       check_fail "$org: SSO probe inconclusive (could not reach $repo)" \

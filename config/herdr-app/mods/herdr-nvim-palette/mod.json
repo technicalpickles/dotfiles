@@ -1,0 +1,26 @@
+{
+  "place": "none",
+  "title": "herdr-nvim palette",
+  "palette": [
+    {
+      "title": "Pick file in nvim",
+      "command": "herdr-nvim-palette.pick",
+      "words": "herdr-nvim fuzzy open file agent output"
+    },
+    {
+      "title": "Reveal file in nvim tree",
+      "command": "herdr-nvim-palette.reveal",
+      "words": "herdr-nvim tree sidebar explorer"
+    },
+    {
+      "title": "Toggle nvim sidebar",
+      "command": "herdr-nvim-palette.sidebar",
+      "words": "herdr-nvim files tree nvim"
+    },
+    {
+      "title": "Toggle nvim source/preview",
+      "command": "herdr-nvim-palette.preview",
+      "words": "herdr-nvim markdown render source swap"
+    }
+  ]
+}

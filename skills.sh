@@ -10,7 +10,14 @@ source ./functions.sh
 echo "🧩 configuring agent skills"
 
 mkdir -p "$HOME/.agents"
-link "agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
+  # `skills add` rewrites the lock's timestamps on every run. Copy it so the
+  # tracked file stays clean in a cloud checkout (the stop hook flags dirty trees).
+  rm -f "$HOME/.agents/.skill-lock.json" # may be a symlink into the repo from an earlier run
+  cp "$DIR/agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+else
+  link "agents/.skill-lock.json" "$HOME/.agents/.skill-lock.json"
+fi
 
 if ! command -v npx &> /dev/null; then
   echo "  ⚠ npx not found, skipping skill restoration"
@@ -20,9 +27,26 @@ fi
 LOCK_FILE="$HOME/.agents/.skill-lock.json"
 
 # Restore GitHub-sourced skills (simple: one skill per source)
-jq -r '.skills | to_entries[] | select(.value.sourceType == "github") | .value.source' "$LOCK_FILE" | while read -r source; do
-  echo "  📦 installing $source (github)"
-  npx -y skills add "$source" -g -y
+# One add per source, naming the locked skills with -s: `add <source> -y` alone installs the whole
+# repo. </dev/null because npx reads stdin, so without it the first add eats the rest of this pipe
+# and later sources never install.
+jq -r '
+  [.skills | to_entries[] | select(.value.sourceType == "github")]
+  | group_by(.value.source)[]
+  | { source: .[0].value.source, skills: [.[].key] }
+  | @json
+' "$LOCK_FILE" | while read -r group; do
+  source=$(echo "$group" | jq -r '.source')
+  mapfile -t skill_names < <(echo "$group" | jq -r '.skills[]')
+
+  skill_flags=""
+  for name in "${skill_names[@]}"; do
+    skill_flags="$skill_flags -s $name"
+  done
+
+  echo "  📦 installing ${#skill_names[@]} skills from $source (github)"
+  # shellcheck disable=SC2086
+  npx -y skills add "$source" $skill_flags -g -y < /dev/null
 done
 
 # Restore git-sourced skills (grouped by sourceUrl, with -s flags per skill)
@@ -43,7 +67,7 @@ jq -r '
 
   echo "  📦 installing ${skill_names[*]} from $url"
   # shellcheck disable=SC2086
-  GIT_LFS_SKIP_SMUDGE=1 npx -y skills add "$url" $skill_flags -g -y
+  GIT_LFS_SKIP_SMUDGE=1 npx -y skills add "$url" $skill_flags -g -y < /dev/null
 done
 
 echo

@@ -1,8 +1,5 @@
 [tools]
 bun = "1.3.14"
-# Pinned: all running instances must be the same build; bump, then restart agents.
-# 0.11.0 hashed its 289MB binary in software per call, so hook-augment hit its 2s deadline half the time; 0.12.1+ is hardware SHA-256.
-"github:DeusData/codebase-memory-mcp" = "0.12.1"
 # agent-safehouse (bin/safe wrapper, ADR 0060). The release's only asset is a
 # bare safehouse.sh with no platform in its name, so auto-matching fails
 # without asset_pattern; mise renames it to `safehouse`. macOS-only (Seatbelt).
@@ -22,16 +19,16 @@ bun = "1.3.14"
 # package is just a launcher around the same thing. Auth lives in ~/.xurl/auth.yml.
 "github:xdevplatform/xurl" = "1.3.4"
 fnox = "1.19.0"
+# fd, for the tmux palette's directory reload (home/.tmux.conf) and bin/spotlight-expand-patterns.
+# Every role, since tmux runs on Linux too; was brew-only, so Linux roles had none.
+fd = "10.5.2"
 # Tart (macOS VMs on Apple Silicon), for testing dotfiles in a throwaway guest.
 # macOS-only: Virtualization.framework. No packslip manifest on its releases yet
 # (gt-kmrt), so aqua.
 "aqua:openai/tart" = { version = "2.41.1", os = ["macos"] }
-# fzf here, not Brewfile, so Coder gets it too. Ships only the `fzf` binary: no
-# fzf-tmux wrapper, use `fzf --tmux` instead.
-fzf = "0.74.5"
+# go on every role, cloud included, so one Go is used everywhere (the cloud image ships an older one).
 go = "1.26"
 node = "lts"
-"npm:markdownlint-cli2" = "0.22.0"
 # Renovate CLI, for `renovate-config-validator` and local `--dry-run=full` runs
 # against the repos the hosted app manages (config here: renovate.json).
 # Run it through bin/renovate: Renovate needs Node 24 and the wrapper pins it,
@@ -52,23 +49,6 @@ node = "lts"
 ], allow_builds = [
   "re2",
 ] }
-# Claude Code statusline (claude/roles/base.jsonc). Installed here instead of
-# `npx -y ccstatusline@x.y.z` because npm startup alone cost 21-68% CPU per
-# refresh, per session. Pinned: bump on purpose.
-"npm:ccstatusline" = "2.2.32"
-# Buildkite CLIs. Here so a Coder workspace gets them without a Brewfile, and
-# pinned so Renovate bumps them. bktide replaces `npx bktide`, which re-resolves
-# on every call; its bin shim runs the global node, like ccstatusline's.
-# bk 3.x is the official CLI. Here, not Brewfile.work, so every role gets one copy.
-"aqua:buildkite/cli" = "3.67.0"
-# allow_low_downloads: mise refuses npm packages under 1000 weekly downloads, and
-# bktide has ~576. It's our own package (technicalpickles/bktide).
-"npm:bktide" = { version = "1.0.1782920867", allow_low_downloads = true }
-# 1Password CLI. The app's "Integrate with 1Password CLI" toggle only lets `op`
-# talk to the app; it doesn't install the binary. Here, not Brewfile, so Coder
-# gets it too.
-"aqua:1password/cli" = "2.41.1"
-pitchfork = "2.14.0"
 pkl = "0.30.0"
 python = "3.13"
 # rust here is a symlink install pointing at ~/.cargo/bin (mise ls shows
@@ -77,9 +57,4 @@ python = "3.13"
 # Without a global version those shims all die with "No version is set for
 # shim: <name>" wherever the shims dir sorts ahead of ~/.cargo/bin on PATH.
 rust = "stable"
-# starship lives here, not in Brewfile, because it needs to work on Linux too.
-# The upstream curl | sh installer calls `sudo -v`, which fails on a
-# NOPASSWD-only host with no tty (no credential to validate). mise installs
-# the same version with no sudo.
-starship = "1.26.0"
 uv = "0.11.3"

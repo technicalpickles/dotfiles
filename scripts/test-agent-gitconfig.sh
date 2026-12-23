@@ -32,11 +32,11 @@ fail() {
 }
 
 # Seed a remote with main and one extra branch to track.
-cd "$TEST_DIR"
+cd "$TEST_DIR" || exit 1
 GIT_CONFIG_GLOBAL=/dev/null git init -q --bare -b main remote.git
 GIT_CONFIG_GLOBAL=/dev/null git init -q -b main seed
 (
-  cd seed
+  cd seed || exit 1
   echo hi > f && git add f
   GIT_CONFIG_GLOBAL=/dev/null git -c commit.gpgsign=false commit -qm init
   GIT_CONFIG_GLOBAL=/dev/null git push -q ../remote.git main main:existing
@@ -65,7 +65,7 @@ scenario() {
   env "$@" git clone -q "$TEST_DIR/remote.git" "$clone"
   cp "$clone/.git/config" "$TEST_DIR/before-$label"
   (
-    cd "$clone"
+    cd "$clone" || exit 1
     env "$@" git switch -q -c "x-$label"
     env "$@" git -c commit.gpgsign=false push -q origin 2> /dev/null
     env "$@" git switch -q -c y origin/existing 2> /dev/null

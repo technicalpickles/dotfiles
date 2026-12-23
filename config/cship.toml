@@ -1,0 +1,47 @@
+# cship statusline config, linked to ~/.config/cship.toml by install.sh.
+# Rendered by the `cship` binary that claude/roles/base.jsonc points statusLine at.
+# Docs: https://cship.dev  (`cship explain` shows what each module sees.)
+#
+# Not here yet: cache timer, PR + review state, session name. cship has no modules
+# for them; they're the reason to fork it (bean gt-resn in pickleton).
+# usage_limits is left out on purpose: cship falls back to an OAuth API call with
+# the stored Claude credentials when stdin has no rate_limits.
+#
+# directory / git_branch / git_status are Starship passthrough, so they follow
+# config/starship.toml and run a git status each refresh. That config draws them as
+# one powerline chain (each segment's cap blends into the next), so keep this exact
+# order with no spaces between them; reversed or spaced they render as broken pills.
+
+[cship]
+lines = [
+  "$cship.model $cship.effort $cship.context_bar $cship.context_window.used_tokens $cship.cost $cship.session_id",
+  "$directory$git_branch$git_status",
+]
+
+[cship.model]
+style = "bold cyan"
+
+[cship.effort]
+style = "fg:#7dcfff"
+high_style = "fg:#e0af68"
+xhigh_style = "bold fg:#e0af68"
+max_style = "bold fg:#f7768e"
+
+[cship.context_bar]
+width = 10
+warn_threshold = 40.0
+warn_style = "fg:#e0af68"
+critical_threshold = 70.0
+critical_style = "bold fg:#f7768e"
+
+# Claude Code measures the percentage against the auto-compact window (~400K) but
+# reports the full 1M size, so the default "59%(236k/1000k)" mixes denominators and
+# repeats the bar's percentage. Show only the token count.
+[cship.context_window.used_tokens]
+format = "{used}k"
+
+[cship.cost]
+warn_threshold = 10
+warn_style = "fg:#e0af68"
+critical_threshold = 50
+critical_style = "bold fg:#f7768e"

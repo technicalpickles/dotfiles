@@ -11,6 +11,9 @@
   //     through the GitHub integration, not an agent key. Because there is no
   //     home/.gitconfig.d/claude-agent-claude-code-remote file, claudeconfig.sh's
   //     agent SSH validation self-skips ("role has no agent identity").
+  //   - No statusline. No cloud surface renders one, and cship isn't installed there.
+  //     null drops the key from the merged settings (see claudeconfig.sh).
+  "statusLine": null,
   "sandbox": {
     "enabled": false,
   },
