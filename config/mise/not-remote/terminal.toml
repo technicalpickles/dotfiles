@@ -7,7 +7,7 @@ fzf = "0.74.5"
 # Claude Code statusline (claude/roles/base.jsonc). Installed here instead of
 # `npx -y ccstatusline@x.y.z` because npm startup alone cost 21-68% CPU per
 # refresh, per session. Pinned: bump on purpose.
-"npm:ccstatusline" = "2.2.32"
+"npm:ccstatusline" = "2.2.34"
 pitchfork = "2.14.0"
 # starship lives here, not in Brewfile, because it needs to work on Linux too.
 # The upstream curl | sh installer calls `sudo -v`, which fails on a
