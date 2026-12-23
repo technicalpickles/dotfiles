@@ -236,6 +236,19 @@
     ],
 
     "PostToolUse": [
+      // A correction saved to auto-memory only loads in sessions started in
+      // that directory, so point at the wider homes. Context only, never
+      // blocks. Tested by scripts/test-memory-home-hook.sh.
+      {
+        "matcher": "Write|Edit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-memory-home-hook",
+            "timeout": 5,
+          },
+        ],
+      },
       {
         "matcher": "Read",
         "hooks": [
