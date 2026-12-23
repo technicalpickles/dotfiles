@@ -125,8 +125,8 @@ setup_claude_directory() {
 link_steading_skills() {
   local source name target
   for source in \
-    "$HOME/github.com/technicalpickles/brined-almanac/.claude/skills/almanac-lead" \
-    "$HOME/github.com/technicalpickles/brined-almanac/.claude/skills/mill-lead" \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/almanac-lead" \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/mill-lead" \
     "$HOME/github.com/steading-ai/mill/plugin/mill/skills/mill"; do
     name="$(basename "$source")"
     target="$HOME/.claude/skills/$name"
