@@ -7,14 +7,18 @@ See [doc/architecture.md](doc/architecture.md) for how the systems fit together.
 ## Development Commands
 
 ```bash
-npm run lint      # typecheck + format check (the test suite)
+npm test          # lint, then every test (what CI runs)
+npm run lint      # typecheck + format check
 npm run format    # format all files with Prettier
 npm run typecheck # TypeScript type check only
+scripts/test      # every scripts/test-*, or name the ones to run
 ```
 
-Pre-commit hooks via `lefthook`: Prettier formats staged files, TypeScript checks `.ts` files.
+Tests are scripts named `scripts/test-*`. `scripts/test` runs each one and is the only thing CI calls, so a new test runs in CI just by existing. One that can't run unattended (Docker, a Mac) gets a `# test: manual` line and is skipped. Install changes still need a manual run on the role.
 
-There are no traditional unit tests. "Testing" means `npm run lint` + manual install verification.
+`scripts/test-shellcheck.sh` runs shellcheck at warning severity over every tracked bash or sh script; exclusions are in `.shellcheckrc`, or inline with a reason. shellcheck and node come from this repo's `mise.toml` (`mise install`), which CI installs too.
+
+Hooks via `lefthook`: pre-commit runs Prettier on staged files, TypeScript on `.ts` changes and shellcheck on `.sh`/`.bash` files, pre-push runs `scripts/test`.
 
 **Sandbox and SSH.** `home`, `work-coder` and `claude-code-remote` run with the command sandbox off ([ADR 0066](doc/adr/0066-turn-off-the-command-sandbox-for-the-home-role.md)); `work`, `container` and `coi-host` inherit it on from `claude/roles/base.jsonc`. The sandbox denies outbound port 22, so agent sessions on `home` and `work` send SSH through the `com.technicalpickles.agent-ssh-relay` SOCKS5 relay, which only reaches hosts listed in `config/gost/agent-ssh-relay.yml` (see [ssh/CLAUDE.md](ssh/CLAUDE.md), [ADR 0055](doc/adr/0055-agent-git-over-ssh-through-the-relay.md)). `home/.gitconfig.d/claude-agent-work` rewrites `https://github.com/` to SSH so https remotes don't fall through to a keychain prompt; only `gist.github.com` stays on HTTPS via `gh`.
 
@@ -57,14 +61,17 @@ Common glyphs in this repo: (U+E0B6), (U+E0B4), (U+E0B0), (U+E0B2)
 
 Global agent rules live in `claude/rules/`. This table pairs each with what fails when an agent skips it. A rule marked "nothing" is judgment only: if an agent repeats that mistake, add the enforcement in the same change and update the row.
 
-| Rule                                                                                            | Enforced by                                                                                                                     |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `nested-claude.md`                                                                              | `bin/claude-headless` is the one supported path, `scripts/test-claude-headless.sh` runs in CI                                   |
-| `skift.md`                                                                                      | `bin/claude-taskwarrior-freeze-hook` denies taskwarrior writes, `scripts/test-taskwarrior-freeze-hook.sh` in CI                 |
-| `worktrees.md`                                                                                  | `scripts/test-agent-gitconfig.sh` in CI covers the no-tracking git config; the rest is nothing                                  |
-| `sandbox-paths.md`                                                                              | `claudeconfig.sh` adds the `/private` twin at generate time ([ADR 0050](doc/adr/0050-canonicalize-sandbox-allowwrite-paths.md)) |
-| `merging.md`                                                                                    | auto mode classifier gates `gh pr merge`; the hand-back wording is nothing                                                      |
-| `commit-signing.md`, `cli-env-vars.md`, `working-style.md`, `private-repo-comments.md`, `ci.md` | nothing                                                                                                                         |
+| Rule                                                                                            | Enforced by                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nested-claude.md`                                                                              | `bin/claude-headless` is the one supported path, `scripts/test-claude-headless.sh` runs in CI                                                                                                                 |
+| `skift.md`                                                                                      | `bin/claude-taskwarrior-freeze-hook` denies taskwarrior writes, `scripts/test-taskwarrior-freeze-hook.sh` in CI                                                                                               |
+| `worktrees.md`                                                                                  | `scripts/test-agent-gitconfig.sh` in CI covers the no-tracking git config; the rest is nothing                                                                                                                |
+| `sandbox-paths.md`                                                                              | `claudeconfig.sh` adds the `/private` twin at generate time ([ADR 0050](doc/adr/0050-canonicalize-sandbox-allowwrite-paths.md))                                                                               |
+| `merging.md`                                                                                    | auto mode classifier gates `gh pr merge`; the `wait-for-it` plugin's `Stop` hook blocks a turn that ends on pending CI with no watch; the rest of the hand-back wording is nothing                            |
+| Run `tsc` and `prettier` through `npm run typecheck` / `bin/prettier`, never bare or via `npx`  | `bin/local-bin` installs from the lockfile and refuses the global copy, `scripts/test-local-bin.sh` runs in CI (fails if a global `tsc` runs)                                                                 |
+| A test lives at `scripts/test-*`, exits non-zero when it fails, and says why if it skips itself | `scripts/test-every-test-runs.sh` fails on a test-named executable elsewhere or a `# test: manual` with no reason; `scripts/test` fails a test that prints `FAIL` but exits 0                                 |
+| `working-style.md`                                                                              | `bin/claude-memory-home-hook` points a correction saved to memory at a wider home, `scripts/test-memory-home-hook.sh` in CI; the picklestack `Stop` hook covers "close before reporting"; the rest is nothing |
+| `commit-signing.md`, `cli-env-vars.md`, `private-repo-comments.md`, `ci.md`                     | nothing                                                                                                                                                                                                       |
 
 ## Subsystem Docs
 

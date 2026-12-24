@@ -124,8 +124,8 @@ path_search_pattern="/${cmd_basename}$"
     || true)
 
   # Split into user/app paths vs system read-only
-  writable_paths=$(echo "$all_paths" | grep -vE "$sys_pattern" || true)
-  system_paths=$(echo "$all_paths" | grep -E "$sys_pattern" || true)
+  writable_paths=$(grep -vE "$sys_pattern" <<< "$all_paths" || true)
+  system_paths=$(grep -E "$sys_pattern" <<< "$all_paths" || true)
 
   echo "=== Paths Accessed (user/app, review for sandbox allowWrite) ==="
   if [[ -n "$writable_paths" ]]; then
@@ -150,12 +150,12 @@ path_search_pattern="/${cmd_basename}$"
       op=$(echo "$line" | awk '{print $2}')
       case "$op" in
         socket)
-          desc=$(echo "$line" | grep -oE '<[^>]+>' || true)
+          desc=$(grep -oE '<[^>]+>' <<< "$line" || true)
           case "$desc" in
-            *AF_INET*SOCK_STREAM*) echo "  socket: TCP (IPv4)" ;;
             *AF_INET6*SOCK_STREAM*) echo "  socket: TCP (IPv6)" ;;
-            *AF_INET*SOCK_DGRAM*) echo "  socket: UDP (IPv4)" ;;
+            *AF_INET*SOCK_STREAM*) echo "  socket: TCP (IPv4)" ;;
             *AF_INET6*SOCK_DGRAM*) echo "  socket: UDP (IPv6)" ;;
+            *AF_INET*SOCK_DGRAM*) echo "  socket: UDP (IPv4)" ;;
             *AF_UNIX*) echo "  socket: Unix domain" ;;
             *SOCK_DGRAM*) echo "  socket: datagram (likely UDP)" ;;
             *SOCK_STREAM*) echo "  socket: stream (likely TCP)" ;;
@@ -163,13 +163,13 @@ path_search_pattern="/${cmd_basename}$"
           esac
           ;;
         connect)
-          if echo "$line" | grep -q 'mDNSResponder'; then
+          if grep -q 'mDNSResponder' <<< "$line"; then
             echo "  connect: /var/run/mDNSResponder (DNS resolution)"
-          elif echo "$line" | grep -qE '\[ *[0-9]+\]'; then
+          elif grep -qE '\[ *[0-9]+\]' <<< "$line"; then
             # [errno] means in-progress (non-blocking) or failed
-            errno=$(echo "$line" | grep -oE '\[ *[0-9]+\]')
+            errno=$(grep -oE '\[ *[0-9]+\]' <<< "$line")
             echo "  connect: TCP to remote host (see DNS lookups) $errno"
-          elif echo "$line" | grep -qE 'F=[0-9]+\s*$'; then
+          elif grep -qE 'F=[0-9]+\s*$' <<< "$line"; then
             echo "  connect: completed"
           else
             echo "  connect: (unknown target)"

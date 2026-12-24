@@ -3,7 +3,7 @@
   "model": "opus[1m]",
   "statusLine": {
     "type": "command",
-    "command": "ccstatusline",
+    "command": "cship",
     "padding": 0,
   },
   "includeCoAuthoredBy": true,

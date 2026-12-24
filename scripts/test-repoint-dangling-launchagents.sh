@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual verification for repoint_dangling_launchagents() (functions.sh).
+# Tests repoint_dangling_launchagents() (functions.sh).
 #
 # Uses a temp $HOME/Library/LaunchAgents and a temp fake $DIR (repo root) so no
 # real LaunchAgents state is touched. Stubs launchctl for the same reason.
@@ -24,6 +24,12 @@ launchctl() {
 # shellcheck source=../functions.sh
 source "$REPO_ROOT/functions.sh"
 
+fail=0
+bad() {
+  echo "FAIL: $*"
+  fail=1
+}
+
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 
@@ -44,7 +50,7 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.foo.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/com.example.foo.plist" ]; then
   echo "PASS: dangling symlink repointed to current repo plist"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/com.example.foo.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/com.example.foo.plist, got $resolved"
 fi
 echo
 
@@ -70,29 +76,29 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.bar.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/arm64-macos/com.example.bar.plist" ]; then
   echo "PASS: dangling symlink repointed via arm64-macos fallback"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.bar.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.bar.plist, got $resolved"
 fi
 echo
 
-# --- Test 3: dangling symlink, no matching plist anywhere -> left alone ---
+# --- Test 3: dangling symlink into some other directory, no matching plist -> left alone ---
 echo "--- Test 3: dangling symlink, no matching repo plist ---"
 export DIR="$TEST_DIR/repo3"
 export HOME="$TEST_DIR/home3"
 mkdir -p "$DIR/LaunchAgents" "$HOME/Library/LaunchAgents"
-ln -s "$DIR/LaunchAgents/gone/com.example.baz.plist" "$HOME/Library/LaunchAgents/com.example.baz.plist"
+ln -s "$TEST_DIR/elsewhere/LaunchAgents/com.example.baz.plist" "$HOME/Library/LaunchAgents/com.example.baz.plist"
 
 output="$(repoint_dangling_launchagents 2>&1)"
 
 if [ -L "$HOME/Library/LaunchAgents/com.example.baz.plist" ] && [ ! -e "$HOME/Library/LaunchAgents/com.example.baz.plist" ]; then
   echo "PASS: unmatched dangling symlink left in place (still dangling, not deleted)"
 else
-  echo "FAIL: unmatched dangling symlink was modified or removed"
+  bad "unmatched dangling symlink was modified or removed"
 fi
 
 if echo "$output" | grep -q "no applicable repo plist found"; then
   echo "PASS: warning printed for unmatched dangling symlink"
 else
-  echo "FAIL: expected warning about no applicable repo plist, got: $output"
+  bad "expected warning about no applicable repo plist, got: $output"
 fi
 echo
 
@@ -116,7 +122,7 @@ resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.qux.plist")"
 if [ "$resolved" = "$DIR/LaunchAgents/arm64-macos/com.example.qux.plist" ]; then
   echo "PASS: dangling symlink repointed to arm64-macos plist (matches symlinks.sh link order)"
 else
-  echo "FAIL: expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.qux.plist, got $resolved"
+  bad "expected repoint to $DIR/LaunchAgents/arm64-macos/com.example.qux.plist, got $resolved"
 fi
 echo
 
@@ -134,7 +140,7 @@ export HOME="$TEST_DIR/home5"
 mkdir -p "$DIR/LaunchAgents" "$HOME/Library/LaunchAgents"
 echo "<plist/>" > "$DIR/LaunchAgents/com.example.aaa.plist"
 ln -s "$DIR/LaunchAgents/old-location/com.example.aaa.plist" "$HOME/Library/LaunchAgents/com.example.aaa.plist"
-ln -s "$DIR/LaunchAgents/gone/com.example.zzz.plist" "$HOME/Library/LaunchAgents/com.example.zzz.plist"
+ln -s "$TEST_DIR/elsewhere/com.example.zzz.plist" "$HOME/Library/LaunchAgents/com.example.zzz.plist"
 
 output="$(repoint_dangling_launchagents 2>&1)"
 
@@ -142,21 +148,63 @@ resolved_aaa="$(readlink "$HOME/Library/LaunchAgents/com.example.aaa.plist")"
 if [ "$resolved_aaa" = "$DIR/LaunchAgents/com.example.aaa.plist" ]; then
   echo "PASS: matched symlink (aaa) repointed to its own repo plist"
 else
-  echo "FAIL: expected aaa repoint to $DIR/LaunchAgents/com.example.aaa.plist, got $resolved_aaa"
+  bad "expected aaa repoint to $DIR/LaunchAgents/com.example.aaa.plist, got $resolved_aaa"
 fi
 
 resolved_zzz="$(readlink "$HOME/Library/LaunchAgents/com.example.zzz.plist")"
-if [ "$resolved_zzz" = "$DIR/LaunchAgents/gone/com.example.zzz.plist" ] && [ ! -e "$HOME/Library/LaunchAgents/com.example.zzz.plist" ]; then
+if [ "$resolved_zzz" = "$TEST_DIR/elsewhere/com.example.zzz.plist" ] && [ ! -e "$HOME/Library/LaunchAgents/com.example.zzz.plist" ]; then
   echo "PASS: unmatched symlink (zzz) left dangling, not repointed to aaa's target"
 else
-  echo "FAIL: unmatched symlink (zzz) was repointed (got $resolved_zzz), expected to remain dangling at its original target"
+  bad "unmatched symlink (zzz) was repointed (got $resolved_zzz), expected to remain dangling at its original target"
 fi
 
 if echo "$output" | grep -q "com.example.zzz.plist -> dangling, no applicable repo plist found"; then
   echo "PASS: warning printed for the unmatched symlink (zzz)"
 else
-  echo "FAIL: expected warning about zzz having no applicable repo plist, got: $output"
+  bad "expected warning about zzz having no applicable repo plist, got: $output"
+fi
+echo
+
+# --- Test 6: plist deleted from this repo -> unloaded and unlinked, whichever path linked it ---
+echo "--- Test 6: retired plist ---"
+export DIR="$TEST_DIR/repo6"
+export HOME="$TEST_DIR/home6"
+mkdir -p "$DIR/LaunchAgents" "$HOME/Library/LaunchAgents"
+ln -s "$DIR" "$HOME/.pickles"
+ln -s "$DIR/LaunchAgents/com.example.old.plist" "$HOME/Library/LaunchAgents/com.example.old.plist"
+ln -s "$HOME/.pickles/LaunchAgents/com.example.older.plist" "$HOME/Library/LaunchAgents/com.example.older.plist"
+
+output="$(repoint_dangling_launchagents 2>&1)"
+
+for name in old older; do
+  if [ -L "$HOME/Library/LaunchAgents/com.example.$name.plist" ]; then
+    bad "retired com.example.$name should be unlinked"
+  elif ! echo "$output" | grep -q "com.example.$name.plist is gone from the repo"; then
+    bad "expected a message about com.example.$name, got: $output"
+  else
+    echo "PASS: retired com.example.$name unlinked"
+  fi
+done
+echo
+
+# --- Test 7: plist moved to home/ -> repointed on the home role, not retired ---
+echo "--- Test 7: plist moved to home/ ---"
+export DIR="$TEST_DIR/repo7"
+export HOME="$TEST_DIR/home7"
+mkdir -p "$DIR/LaunchAgents/home" "$HOME/Library/LaunchAgents"
+echo "<plist/>" > "$DIR/LaunchAgents/home/com.example.moved.plist"
+ln -s "$DIR/LaunchAgents/com.example.moved.plist" "$HOME/Library/LaunchAgents/com.example.moved.plist"
+(
+  export DOTPICKLES_ROLE=home
+  repoint_dangling_launchagents
+)
+resolved="$(readlink "$HOME/Library/LaunchAgents/com.example.moved.plist")"
+if [ "$resolved" = "$DIR/LaunchAgents/home/com.example.moved.plist" ]; then
+  echo "PASS: repointed to home/"
+else
+  bad "expected repoint to home/, got $resolved"
 fi
 echo
 
 echo "=== Done ==="
+exit $fail

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Test for read_json's JSONC parser (functions.sh).
+# Tests read_json's JSONC parser (functions.sh).
 #
 # read_json uses a single string-aware python3 parser. This checks it on every
 # real repo jsonc file plus synthetic fixtures, including regression cases for

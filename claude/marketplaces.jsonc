@@ -11,6 +11,11 @@
   // ~/.claude/plugins/known_marketplaces.json (new entries, and existing ones
   // that lack the key; an explicit false set in /plugin is left alone).
   //
+  // Every marketplace MUST carry an explicit "excludeRoles" array of
+  // DOTPICKLES_ROLE values that skip it ([] = every role), so adding one forces
+  // a decision about the claude-code-remote cloud role. scripts/test-exclude-roles.sh
+  // (in CI) fails on an omission or an unknown role.
+  //
   // Marketplace KEYS here are the local aliases we choose. They are free-choice,
   // but enabledPlugins references them as "<plugin>@<key>", so the key in
   // "marketplaces" and the suffix in a profile entry must match. The plugin names
@@ -22,10 +27,12 @@
     "superpowers-marketplace": {
       "repo": "obra/superpowers-marketplace",
       "autoUpdate": true,
+      "excludeRoles": [],
     },
     "pickled-claude-plugins": {
       "repo": "technicalpickles/pickled-claude-plugins",
       "autoUpdate": true,
+      "excludeRoles": [],
     },
     // Personal marketplaces for plugins enabled by hand in /plugin. Not in any
     // profile, so cloud-project-setup.sh ignores them; they are here so a fresh
@@ -44,17 +51,25 @@
     // skift (steading-ai/skift): the backlog's own plugin, with the skift
     // and epic skills, the MCP server and session hooks (ADR 0072). The
     // plugin is in "installPlugins" below. Home role only: skift is a
-    // personal service.
+    // personal service. Not in the cloud either: there is no service to reach,
+    // and the skift repo wires its own plugin when it is the project.
     "skift": {
       "repo": "steading-ai/skift",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder", "container", "coi-host"],
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
     },
     // pstack (michael-denyer's port of Lauren Tan's Cursor pstack). The plugin
     // is in "installPlugins" below.
     "pstack-claude": {
       "repo": "michael-denyer/pstack-claude",
       "autoUpdate": true,
+      "excludeRoles": [],
     },
   },
 
@@ -79,7 +94,15 @@
   // hand stays that way. The private role overlay
   // (~/.config/dotpickles/roles/$ROLE.jsonc) can add its own "installPlugins"
   // and "marketplaces" for anything Gusto-internal.
-  "installPlugins": ["pstack@pstack-claude", "skift@skift"],
+  "installPlugins": [
+    "pstack@pstack-claude",
+    // Extra pstack principles and the unresolved-caveats Stop hook. Needs pstack.
+    "picklestack@pickled-claude-plugins",
+    "skift@skift",
+    // Side sessions and a session-start note for the Herdr desktop app. Silent
+    // outside a Herdr terminal (no HC_TERMINAL_ID).
+    "herdr@pickled-claude-plugins",
+  ],
 
   // Plugins to disable at user scope, keyed "<plugin>@<marketplace-key>" with
   // the roles that disable them. Applied by claude/configure-marketplaces.sh

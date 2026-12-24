@@ -174,9 +174,15 @@ Pricing.html
 # mise - config.toml is machine-specific (language versions vary)
 # versioned conf.d/ files provide PATH and dotfiles-managed tools
 config/mise/config.toml
-# home-role-only tool files, linked in by miseconfig.sh
+# role-gated tool files, linked in by miseconfig.sh
 config/mise/conf.d/cursor-agent.toml
 config/mise/conf.d/skift.toml
+config/mise/conf.d/slacrawl.toml
+config/mise/conf.d/onepassword.toml
+config/mise/conf.d/cship.toml
+config/mise/conf.d/terminal.toml
+config/mise/conf.d/dev-cli.toml
+config/mise/conf.d/codebase-memory.toml
 
 # fisher-managed functions
 config/fish/functions/br.fish
@@ -194,3 +200,4 @@ claude/rules/pickletown
 # worktrunk command approvals, machine-local state
 config/worktrunk/approvals.toml
 config/worktrunk/approvals.toml.lock
+.claude/skills/verify-claude-code-remote/runs/

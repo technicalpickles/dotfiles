@@ -4,7 +4,8 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 
 ## General Utilities
 
-- `bin/prettier`: npm prettier with this repo's ignore and config paths
+- `bin/local-bin`: runs a devDependency (`tsc`, `prettier`) from `node_modules`, running `npm ci` first when it is missing. The one way to call them: a bare `tsc` resolves to a global copy of another version. `npm run typecheck` and `bin/prettier` go through it
+- `bin/prettier`: this repo's prettier (via `bin/local-bin`) with its ignore and config paths
 - `bin/adr`: adr-tools wrapper (`bin/adr new "title"`, `bin/adr list`)
 - `bin/shell`: shell-related helper
 - `bin/renovate`: Renovate CLI under Node 24 via `mise exec`, since Renovate 44 needs `^24.11` and mise otherwise uses the cwd's node pin (this repo pins 22). `bin/renovate-config-validator` is a symlink to it
@@ -12,9 +13,12 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 - `bin/cbm-reindex`: hourly codebase-memory-mcp reindex of each repo's default checkout (LaunchAgent `com.technicalpickles.cbm-reindex`)
 - `bin/cbm-sweep`: by-hand overnight diagnostic index of the same corpus, with per-repo timeouts and failure captures. Run outside the sandbox
 - `bin/cbm-sweep-report`: summarize a `cbm-sweep` run
+- `bin/herdr-lab`: an isolated herdr-app window and core for trying mods, layouts and core config without touching the real window (`up --local`, `do`, `shot`, `log-scan`, `check <mod dir>`). Needs the sandbox off. `bin/herdr-lab-core-config` gives the lab core its own `config.toml`; `bin/herdr-lab-seed` fills it with fake agents. Skill: `.claude/skills/verify-herdr-behavior` (pickleton's `verify-pickleton-herdr-behavior` builds on it)
 - `bin/safari-reading-list`: export Safari's Reading List (needs Full Disk Access for the terminal)
 - `bin/task-sync-status`: last result of the `com.technicalpickles.task-sync` LaunchAgent
-- `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgents, tools)
+- `bin/slacrawl-sync`: archive Slack Desktop's cached messages with slacrawl, skipping when nothing changed (LaunchAgent `com.technicalpickles.slacrawl-sync`, twice a day)
+- `bin/dotfiles-doctor`: read-only health check (role, symlinks, LaunchAgent links and whether each job is working, tools)
+- `bin/launchagent-run <label> <command...>`: stamps `~/.local/state/launchagents/<label>` when the command succeeds, so the doctor can tell a scheduled job has gone stale. Every scheduled LaunchAgent runs through it
 - `bin/yt-digest`: video transcript plus on-screen slide text into one `full_context.md` (`uv run --script`)
 - `bin/skift-import-taskwarrior`: one-shot `task export` to skift importer (stdlib Python). `--dry-run` (default) prints per-project counts and what could not be mapped, `--plan FILE` writes the JSON requests, `--apply --address URL` sends them and writes a uuid to `project#N` map file. Tests: `python3 scripts/test-skift-import-taskwarrior.py`
 - `bin/skift-tw-uuids`: one-shot, gives each imported node a resolved `taskwarrior: <uuid>` comment from the map file so `skift search <uuid>` finds it ([ADR 0072](../doc/adr/0072-skift-replaces-taskwarrior.md)). Idempotent, `--dry-run` reads only
@@ -37,15 +41,14 @@ Spotlight stays enabled (Alfred needs it) with specific directories excluded. Se
 
 ## Claude Code and Agent Utilities
 
-- `bin/claude-spend-today`: today's Claude spend from the ccusage cache (tmux status bar)
 - `bin/claude-status-line`: status line wrapper around claude-powerline
 - `bin/claude-ollama`: launch Claude Code on an Ollama model
 - `bin/claude-permissions`: query permissions across all Claude Code config locations
 - `bin/claude-deploy-quiet-hook`: PreToolUse hook on `just deploy-*` (wired in `claude/roles/home.jsonc`); returns `ask` when a Brent session was active in the last 5 minutes so auto mode prompts before restarting; `HOMELAB_DEPLOY_EVEN_IF_BUSY=1` in the command skips the check, and an unreachable host comes back as context, never a block (picklehome ADR 0003)
+- `bin/claude-memory-home-hook`: PostToolUse hook on Write, Edit and Bash (wired in `claude/roles/home.jsonc`); when a `type: feedback` auto-memory is saved, says where it loads and which wider homes to consider; never blocks. Tests: `scripts/test-memory-home-hook.sh`
 - `bin/claude-taskwarrior-freeze-hook`: PreToolUse hook on `task` (wired in `claude/roles/home.jsonc`); denies taskwarrior write subcommands now that skift is the backlog, lets reads and `task sync` through (ADR 0072). Tests: `scripts/test-taskwarrior-freeze-hook.sh`
 - `bin/claude-with`: run Claude with a named, isolated `CLAUDE_CONFIG_DIR`
 - `bin/claude-headless`: run a nested `claude` in a detached tmux with a clean `env -i`; needs the sandbox off (exit 3 if not). Tests: `scripts/test-claude-headless.sh`; rule: `claude/rules/nested-claude.md`
-- `bin/ccusage-refresh`: refresh the ccusage cache (LaunchAgent, every 5 min)
 - `bin/tmux-auto-rename-session`: name tmux sessions after their directory
 - `bin/setup-agent-ssh-key`, `bin/check-agent-ssh-key`: create and validate a per-role agent SSH identity ([ADR 0031](../doc/adr/0031-role-scoped-agent-git-identity.md))
 - `bin/load-agent-ssh-keys`: load agent keys into launchd's ssh-agent at login so scheduled jobs can sign

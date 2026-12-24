@@ -5,8 +5,9 @@ set -uo pipefail
 #
 # Health-check script for this dotfiles repo's install state. Reports
 # pass/fail for role detection, dotfile symlink health, LaunchAgent symlink
-# health, and basic tool availability -- reusing the same helpers functions.sh
-# already provides rather than reinventing them.
+# health, whether each LaunchAgent is actually working, and basic tool
+# availability -- reusing the same helpers functions.sh already provides rather
+# than reinventing them.
 #
 # Read-only: it never repoints or creates anything. A dangling/misdirected
 # LaunchAgents symlink is reported as a FAIL here; repairing it is
@@ -14,7 +15,9 @@ set -uo pipefail
 #
 # Exits 0 on all-pass, 1 if anything failed.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# pwd -P: ~/.pickles is a symlink to the repo, and the links being checked
+# point at the physical path.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
 
 # shellcheck source=../functions.sh
@@ -54,6 +57,10 @@ Health-check for this dotfiles repo's install state. Reports pass/fail for:
   - DOTPICKLES_ROLE detection
   - dotfile symlink health (home/* and config/*)
   - LaunchAgents symlink health (macOS only)
+  - LaunchAgent job health (macOS only): loaded; a KeepAlive job is running;
+    otherwise the last run didn't exit non-zero or die to a signal; a scheduled
+    job succeeded within twice the largest gap between its runs, as recorded by
+    bin/launchagent-run (not judged for up to 1h after waking, or before the first run after a boot)
   - basic tool availability (git, mise, brew)
 
 Read-only -- never repoints or creates anything. Exits 0 if all checks pass,
@@ -106,7 +113,7 @@ check_directory_symlinks() {
   local abs_dir="$DOTFILES_DIR/$directory"
   [ -d "$abs_dir" ] || return 0
 
-  local -a skip=(config home config/fish config/1password)
+  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
   local entry linkable target display_target expected_source should_skip s
 
   for entry in $(find_targets "$abs_dir"); do
@@ -146,10 +153,164 @@ check_directory_symlinks() {
 check_directory_symlinks home
 check_directory_symlinks config
 
-# --- 3. LaunchAgents symlink health (macOS only, read-only) ---
-# Same two-tier lookup as symlinks.sh: top-level LaunchAgents/*.plist always
-# applies; LaunchAgents/arm64-macos/*.plist only under running_arm64_macos.
-# Reports FAIL on dangling/misdirected symlinks -- doesn't repoint them.
+# --- LaunchAgent job health (macOS only, read-only) ---
+# Prints four lines: label, kind (keepalive, scheduled or once), the largest gap
+# between scheduled runs in seconds, and StandardErrorPath. Exits 1 with the
+# reason on stderr for a job it doesn't know how to judge.
+read_launchagent() {
+  # plutil first: launchd accepts "--" inside an XML comment, plistlib doesn't.
+  plutil -convert xml1 -o - "$1" | /usr/bin/python3 -c '
+import plistlib, sys
+
+def calendar_gap(entries):
+    if isinstance(entries, dict):
+        entries = [entries]
+    for entry in entries:
+        unknown = sorted(set(entry) - {"Minute", "Hour", "Weekday"})
+        if unknown:
+            sys.exit("unsupported StartCalendarInterval key: " + ", ".join(unknown))
+    week = 7 * 24 * 60
+    fires = []
+    for t in range(week):
+        day, rest = divmod(t, 24 * 60)
+        now = {"Weekday": day, "Hour": rest // 60, "Minute": rest % 60}
+        # launchd takes both 0 and 7 as Sunday.
+        if any(all(now[k] == (v % 7 if k == "Weekday" else v) for k, v in e.items()) for e in entries):
+            fires.append(t)
+    if not fires:
+        sys.exit("StartCalendarInterval never fires")
+    return 60 * max(b - a for a, b in zip(fires, fires[1:] + [fires[0] + week]))
+
+plist = plistlib.loads(sys.stdin.buffer.read())
+keepalive = plist.get("KeepAlive", False)
+if not isinstance(keepalive, bool):
+    sys.exit("unsupported KeepAlive dictionary")
+gaps = []
+if "StartInterval" in plist:
+    gaps.append(plist["StartInterval"])
+if "StartCalendarInterval" in plist:
+    gaps.append(calendar_gap(plist["StartCalendarInterval"]))
+kind = "keepalive" if keepalive else "scheduled" if gaps else "once"
+print(plist["Label"], kind, min(gaps, default=0), plist.get("StandardErrorPath", ""), sep="\n")
+'
+}
+
+# A top-level field of `launchctl print` output, which is indented one tab.
+# Nested blocks have their own "state =" lines, indented further.
+job_field() {
+  awk -F' = ' -v key=$'\t'"$2" '$1 == key { print $2; exit }' <<< "$1"
+}
+
+duration() {
+  local s="$1"
+  if ((s >= 172800 || s == 86400)); then
+    echo "$((s / 86400))d"
+  elif ((s >= 3600)); then
+    echo "$((s / 3600))h"
+  elif ((s >= 60)); then
+    echo "$((s / 60))m"
+  else
+    echo "${s}s"
+  fi
+}
+
+# seconds_since <kern.waketime|kern.boottime>
+seconds_since() {
+  local at
+  at=$(sysctl -n "$1" 2> /dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')
+  echo $(($(date +%s) - ${at:-0}))
+}
+
+check_launchagent_job() {
+  local plist="$1" link="$2"
+  local info label kind gap errlog out rc state signal code hint
+
+  if ! info=$(read_launchagent "$plist" 2>&1); then
+    check_fail "$(basename "$plist" .plist) -> can't judge this job: ${info##*$'\n'}"
+    return
+  fi
+  {
+    read -r label
+    read -r kind
+    read -r gap
+    read -r errlog
+  } <<< "$info"
+
+  out=$(launchctl print "gui/$UID/$label" 2>&1)
+  rc=$?
+  if [[ $rc -eq 113 ]]; then
+    check_fail "$label -> not loaded" "load it: launchctl bootstrap gui/$UID ${link/#"$HOME"/\~}"
+    return
+  elif [[ $rc -ne 0 ]]; then
+    check_fail "$label -> launchctl print failed (exit $rc)" "$out"
+    return
+  fi
+
+  if [[ -n "$errlog" ]]; then
+    hint="see $errlog"
+  else
+    hint="no StandardErrorPath; try ./launchagents.sh logs $label"
+  fi
+
+  state=$(job_field "$out" state)
+  if [[ "$kind" == keepalive ]]; then
+    # Whatever it exited with before, launchd has already restarted it.
+    if [[ "$state" == running ]]; then
+      check_pass "$label -> loaded, running (KeepAlive)"
+    else
+      check_fail "$label -> KeepAlive job is not running (state: $state)" "$hint"
+    fi
+    return
+  fi
+
+  signal=$(job_field "$out" "last terminating signal")
+  code=$(job_field "$out" "last exit code")
+  code="${code%%[!0-9]*}" # "78: EX_CONFIG" -> 78, "(never exited)" -> empty
+  if [[ -n "$signal" ]]; then
+    check_fail "$label -> last run was killed by a signal ($signal)" "$hint"
+    return
+  elif [[ -n "$code" && "$code" != 0 ]]; then
+    check_fail "$label -> last run exited $code" "$hint"
+    return
+  fi
+
+  if [[ "$kind" != scheduled ]]; then
+    check_pass "$label -> loaded, no failed run"
+    return
+  fi
+
+  local stamp="$HOME/.local/state/launchagents/$label" since every age grace
+  every="max gap $(duration "$gap")"
+  if [[ -e "$stamp" ]]; then
+    since=$(/usr/bin/stat -f %m "$stamp")
+  else
+    # Never succeeded: count from when the job was linked, so a new one gets
+    # time to run.
+    since=$(/usr/bin/stat -f %m "$link" 2> /dev/null || echo 0)
+  fi
+  age=$(($(date +%s) - since))
+  # Runs missed during sleep fire after wake, so give them a moment. Runs missed
+  # while powered off never fire, so after a boot wait for the next one.
+  grace=$((gap < 3600 ? gap : 3600))
+
+  if ((age > 2 * gap && $(seconds_since kern.waketime) >= grace && $(seconds_since kern.boottime) >= gap)); then
+    if [[ -e "$stamp" ]]; then
+      check_fail "$label -> stale: last success $(duration "$age") ago ($every)" "$hint"
+    else
+      check_fail "$label -> no recorded success (reload it?)" "reload it: ./launchagents.sh reload $label"
+    fi
+  elif [[ -e "$stamp" ]]; then
+    check_pass "$label -> loaded, last success $(duration "$age") ago ($every)"
+  else
+    check_pass "$label -> loaded, no success recorded yet ($every)"
+  fi
+}
+
+# --- 3. LaunchAgents symlink and job health (macOS only, read-only) ---
+# Same lookup as symlinks.sh: top-level LaunchAgents/*.plist always applies;
+# arm64-macos/ only under running_arm64_macos, home/ only under
+# running_home_role. Reports FAIL on dangling/misdirected symlinks -- doesn't
+# repoint them.
 check_launchagents_dir() {
   local glob_dir="$1"
   local plist name target display_target
@@ -173,6 +334,8 @@ check_launchagents_dir() {
     else
       check_fail "$display_target -> missing"
     fi
+
+    check_launchagent_job "$plist" "$target"
   done
 }
 
@@ -180,6 +343,9 @@ if running_macos; then
   check_launchagents_dir "$DOTFILES_DIR/LaunchAgents"
   if running_arm64_macos; then
     check_launchagents_dir "$DOTFILES_DIR/LaunchAgents/arm64-macos"
+  fi
+  if running_home_role; then
+    check_launchagents_dir "$DOTFILES_DIR/LaunchAgents/home"
   fi
 else
   info "Skipping LaunchAgents checks (not macOS)"
