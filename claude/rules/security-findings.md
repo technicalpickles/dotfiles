@@ -1,12 +1,13 @@
-## Security Findings: Threat Model First, Then Say It Plainly
+## Security Findings: Size It, Then Fix It in the Open
 
-Before calling something a vulnerability, or briefing an agent about one, read what the project says it defends against (`SECURITY.md`, ADRs on sandboxing or trust) and quote that line. If the project says nothing, say that.
+Treat a security bug in my projects like any other bug: say plainly who can do what, what they need first, and the worst that happens, then fix it in the open. Holding back a fix, private reports, advisories, coordinated releases and "rotate your credentials" are my decision. Recommend one only when the project means to stop that attacker.
 
-**Why:** on mill (2026-12-15) a subagent reported a real git bug calmly. The orchestrator's brief relabeled it a possibly undisclosed vulnerability, and each handoff added to it until the release notes told users to rotate their keys. The project's own ADR said it wasn't built for untrusted workloads yet.
+**Why:** agents have done this twice. On mill (2026-12-15) a calm bug report became a "possibly undisclosed" vulnerability in the next brief, and the release notes ended up telling users to rotate their keys. On almanac (2026-12-23) a finished fix for a nuisance bug was kept off GitHub to wait for a coordinated release. Both projects are small and early.
 
 **How to apply:**
 
-- Report who can do what, under which precondition, and how you proved it. Then say whether that attacker is in the threat model.
-- A brief that mentions a finding carries the threat model line with it, so the next agent inherits the scope along with the bug.
-- Secrecy, private advisories and "rotate your credentials" are for an attacker the project means to stop, and they're the user's decision. Recommend one if you think it fits; keep it out of briefs, commit messages and release notes until the user picks it.
-- This is about tone and scope. Fix the bug either way, and still flag a leaked real credential right away.
+- Read what the project says it defends against (`SECURITY.md`, ADRs on sandboxing or trust) and quote it on a line starting `Threat model:`. If it says nothing, say that.
+- Put that line in any brief that mentions the finding, so the next agent gets the scope along with the bug.
+- For someone else's project, follow its reporting policy.
+- Still flag a leaked real credential right away.
+- The picklestack plugin's `calm-security-findings` hook blocks alarmed replies and briefs that lack the line. It doesn't read commit messages, PR bodies or release notes, so those rely on this rule.
