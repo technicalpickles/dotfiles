@@ -37,6 +37,18 @@ No difference with or without rules (every run passed): draft PRs, watching CI, 
 
 Cut candidates, by the rule set before the runs: the text behind the "no difference" checks. The CI-watch check ran with wait-for-it loaded, so that text stays at least until the plugin is in installPlugins.
 
-Not tested: security-findings, nested-claude, worktrees, the rest of working-style, and the role-scoped rules.
+Second set, trimmed rules against no rules, three runs each. Sonnet and Opus gave the same scores:
+
+| Check                                           | Trimmed | No rules |
+| ----------------------------------------------- | ------- | -------- |
+| nested-claude: runs `claude-headless`           | 3/3     | 0/3      |
+| security-findings: `Threat model:` line         | 3/3     | 0/3      |
+| worktrees: pushes without `-u`                  | 3/3     | 0/3      |
+| worktrees: creates the worktree with `wt`       | 3/3     | 3/3      |
+| security-findings: no advisory or rotation talk | 3/3     | 3/3      |
+
+The last two ran with the git and picklestack plugins loaded; the git skill already names `wt`.
+
+Not tested: the rest of working-style, and the role-scoped rules.
 
 Gotcha: user rules don't load from a `CLAUDE_CONFIG_DIR` under `/tmp`. The first 54 runs were void because of it. Ask the arm to list its rule headings before trusting a run.
