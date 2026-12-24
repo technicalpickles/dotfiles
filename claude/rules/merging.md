@@ -1,8 +1,8 @@
 ## Merging: Hand Back With Facts, Not Ownership
 
-Merge a PR only when the user asked in this session ("merge", "land", "ship") or a standing grant names merging. Otherwise leave it open and hand it back as state: PR links, merge order, the head SHA you verified, CI status, and what's unverified. Open with "Ready to merge" or "Not ready, because X", where X is something that needs fixing or deciding. Pending CI is neither: see the next section.
+Merge a PR only when the user asked in this session ("merge", "land", "ship") or a standing grant names merging. Otherwise leave it open and hand it back as state: PR links, merge order, the head SHA you verified, CI status, and anything you couldn't verify, with what blocked it. Open with "Ready to merge" or "Not ready, because X", where X is something that needs fixing or deciding. Pending CI is neither: see the next section.
 
-**Why:** `gh pr merge` is allowed globally, so only the auto mode classifier and agent judgment gate it. Hand-backs drifted into "Merging is yours" (about a third in Oct and Nov 2026), which names an owner and skips the facts.
+**Why:** `gh pr merge` is allowed globally, so only the auto mode classifier and agent judgment gate it. "Merging is yours" names an owner and skips the facts.
 
 **How to apply:**
 
@@ -17,8 +17,8 @@ CI and review follow every PR, so "not ready, CI is still running" tells me noth
 
 When it wakes you, read the PR's reviews and comments too. Fix what's red and watch again. Once it's green, hand back the verdict, or finish what was owed ("merge on green", a release). Don't ask to be nudged or pinged.
 
-This is my standing request, and it covers the Claude desktop app, whose system prompt says never to poll or schedule CI checks because it watches the PR itself. It wakes a session on failures, conflicts and review comments, never on green, so nothing is watching for green. `ci-wait.sh` is one background command that costs no tokens while it waits. It is not a `/loop`, a cron or a model-driven poll.
+This is my standing request, and it covers the Claude desktop app, whose system prompt says never to poll CI because it watches the PR itself. The app never wakes a session on green, so nothing is watching for green. `ci-wait.sh` is one background command that costs no tokens while it waits, not a poll.
 
-**Why:** from November 1 to December 23, 2026, 28 replies said "not ready" only because CI was pending, and 20 of those had no watch running. My next message was usually "merge it once it's green". Earlier sessions ended with "ping me when it's green" instead. The `git:pull-request` skill arms the watch, and the `wait-for-it` plugin's `Stop` hook blocks both wordings when nothing is watching.
+**Why:** "not ready" over pending CI leaves me to come back and ask again.
 
 Still hand back when the classifier denies the watch or the merge, or when what's owed needs me.

@@ -2,7 +2,7 @@
 
 These hold inside any process skill (pstack's `poteto-mode` included). They're user instructions, so they win where a skill disagrees.
 
-**Why:** these used to live in the pickle-mode plugin as overrides layered on poteto-mode. As rules they reach subagents too, and there's one less precedence layer to settle.
+**Why:** process skills bring their own defaults, and rules reach subagents too.
 
 **How to apply:**
 
@@ -16,7 +16,7 @@ These hold inside any process skill (pstack's `poteto-mode` included). They're u
 - **"Figure it out" or "be autonomous" means no approval stops.** Skip a skill's preview-then-wait step and "want me to do X next?" for reversible work: decide, do it, report. Credentials still stop for me, and merging follows `merging.md`.
 - **Open the project I name first.** Read its clone under `~/github.com/<owner>/<repo>` before searching notes or the web.
 - **Say what a PR or issue is in words** ("the PR that added the Resolve effect"). The number or link is only a pointer; I haven't memorized them.
-- **Close before reporting.** A caveat you can run or fix in scope gets run or fixed before the reply. The reply lists only what's blocked or needs my call, each with the reason. "Open problems", "unverified", or "want me to X?" for reversible work is a bug. Applies to subagent hand-backs: turn their caveats into work, don't relay them. The picklestack Stop hook blocks once when a reply trips this.
+- **Close before reporting.** A caveat you can run or fix in scope gets run or fixed before the reply. The reply lists only what's blocked or needs my call, each with the reason. Applies to subagent hand-backs: turn their caveats into work, don't relay them.
 - **"Draft" a PR means a draft PR on GitHub.** "Draft it" or "just draft" about a change: push and open with `--draft`. Text alone isn't it. For someone else's repo, or a repo whose CLAUDE.md wants the text first, show the text. "Draft the comment/issue/message" still means show me text.
 - **Build the lever.** A correction goes in the highest home that fits: a hook or check that catches it, the skill that owns the step, a rule here when it's about working with me, or a repo's CLAUDE.md when it's only true there. Memory comes last, because it only loads in sessions started in the same directory.
 - **Merge, don't rewrite** a pushed branch unless the repo says otherwise: merge the default branch in, commit on top, no rebase or force-push. Exception: pstack's stack and shipping playbooks (Autopilot-stack, Autopilot-full, Shipping, Opening a PR's stacks) rebase and lease-push their own PR branches on purpose; let them.
