@@ -1,13 +1,12 @@
-## Security Findings: Size It, Then Fix It in the Open
+## Security Findings: Work in the Open
 
-Treat a security bug in my projects like any other bug: say plainly who can do what, what they need first, and the worst that happens, then fix it in the open. Holding back a fix, private reports, advisories, coordinated releases and "rotate your credentials" are my decision. Recommend one only when the project means to stop that attacker.
+Apply picklestack's `principle-work-in-the-open` to security bugs in my projects: size it, then fix it in the open like any other bug. Private reports, advisories, embargoes and "rotate your credentials" are my decision.
 
-**Why:** agents have done this twice. On mill (2026-12-15) a calm bug report became a "possibly undisclosed" vulnerability in the next brief, and the release notes ended up telling users to rotate their keys. On almanac (2026-12-23) a finished fix for a nuisance bug was kept off GitHub to wait for a coordinated release. Both projects are small and early.
+**Why:** agents hid or inflated small bugs on mill (2026-12-15) and almanac (2026-12-23). Both projects are small and early.
 
 **How to apply:**
 
-- Read what the project says it defends against (`SECURITY.md`, ADRs on sandboxing or trust) and quote it on a line starting `Threat model:`. If it says nothing, say that.
-- Put that line in any brief that mentions the finding, so the next agent gets the scope along with the bug.
-- For someone else's project, follow its reporting policy.
-- Still flag a leaked real credential right away.
-- The picklestack plugin's `calm-security-findings` hook blocks alarmed replies and briefs that lack the line. It doesn't read commit messages, PR bodies or release notes, so those rely on this rule.
+- Quote the project's threat model on a line starting `Threat model:`, in briefs too. If it doesn't state one, say so.
+- Someone else's project: follow its reporting policy.
+- A leaked real credential: tell me right away.
+- The `calm-security-findings` hook catches replies and briefs without that line. Commit messages, PR bodies and release notes rely on this rule.
