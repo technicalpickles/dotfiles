@@ -1,7 +1,5 @@
 # Craftdesk Setup Helper Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Create a helper script and profile system for setting up craftdesk in any git repo with commit or local-only modes.
 
 **Architecture:** Bash script (`craftdesk-setup`) reads profile templates from `claude/profiles/`, prompts user for profile and commit strategy, copies profile to `craftdesk.json`, configures git exclusions, and runs `craftdesk install`.

@@ -24,7 +24,7 @@ The skill's real value is not detecting conflicts (trivial with `git diff --name
 
 ## Checklist
 
-- [ ] Draft the skill with `superpowers:writing-skills` (rigid discipline applies)
+- [ ] Draft the skill with pstack's Authoring a skill playbook
 - [ ] Define the detection step: `git diff --name-only --diff-filter=U` to find conflicted files
 - [ ] Define the pre-flight option: `git merge-tree $(git merge-base A B) A B | grep -c "CONFLICT"` for conflict prediction before attempting merge
 - [ ] Define a validator-per-type table (extensible):
@@ -40,7 +40,7 @@ The skill's real value is not detecting conflicts (trivial with `git diff --name
 - [ ] Capture the CI-validator lesson: before committing the resolution, check if the repo has conventional-commit scope validators or similar (from the `feat/sandbox-plugin` case where an unscoped `fix:` was rejected — CI wins over CLAUDE.md guidance)
 - [ ] Decide whether the skill auto-runs validators or just lists the right command for the human to run
 - [ ] Decide: does the skill also handle the `--force-with-lease` vs `--force` choice when a rewrite is needed post-resolution? (Probably out of scope — leave to git guidance.)
-- [ ] Write the skill per `superpowers:writing-skills` conventions
+- [ ] Write the skill per the same playbook
 - [ ] Test against a synthetic JSON conflict with a duplicate key (the canonical failure mode)
 
 ## References

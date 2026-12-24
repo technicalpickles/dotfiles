@@ -1,7 +1,5 @@
 # Consolidate DOTPICKLES_ROLE Detection Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Make a single `bin/dotpickles-role` bash script the canonical source of truth for role detection across `install.sh`, fish, zsh, and `claudeconfig.sh`, with a gitignored override file for explicit per-machine overrides.
 
 **Architecture:**
