@@ -1,7 +1,5 @@
 # Safe link() Function Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Make the dotfiles `link()` function safe when the target is a real file or directory, with interactive prompts, a `--yes` flag for unattended use, and protection against nested symlinks.
 
 **Architecture:** Add `confirm()` and `backup_path()` helpers to `functions.sh`, rewrite `link()` to use them. Add `--yes`/`-y` flag parsing and interactivity guard to `symlinks.sh` and `install.sh`.

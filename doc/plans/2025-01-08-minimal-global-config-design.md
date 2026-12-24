@@ -1,7 +1,5 @@
 # Minimal Global Config Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Move skill plugins from global config to per-project craftdesk installation, leaving only infrastructure plugins globally.
 
 **Architecture:** Global `claudeconfig.sh` installs only notifications and tool-routing. Craftdesk profiles provide skill dependencies per-project. Tool-routing discovers routes from `.claude/skills/` in addition to global plugins.

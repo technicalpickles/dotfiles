@@ -1,7 +1,5 @@
 # Monorepo Skill Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Create a skill and init script that helps Claude work effectively in monorepos by maintaining directory context awareness and ensuring commands execute from correct locations using absolute paths.
 
 **Architecture:** Skill enforces methodology (always use absolute paths), separate init script handles detection and config generation. Works with or without configuration file. TDD approach: write pressure test scenarios before skill, iterate until bulletproof.

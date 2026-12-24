@@ -8,8 +8,6 @@
 >
 > Source of truth is now `LaunchAgents/README.md` and the plist itself.
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Add a LaunchAgent to dotfiles that automatically refreshes the QMD semantic search index hourly.
 
 **Architecture:** Create a plist file in `LaunchAgents/`, document it in README, remove the existing manually-created agent, then install via dotfiles symlink infrastructure.
