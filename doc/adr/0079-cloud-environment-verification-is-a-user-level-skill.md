@@ -14,7 +14,7 @@ Accepted
 
 `claude/skills/verify-cloud-environment` is a user-level skill that `claudeconfig.sh` links into `~/.claude/skills`, so it loads in every project. It takes the environment, source and revision as inputs. Two checks are scripts, not prose, and `scripts/test-verify-cloud-environment.sh` runs both against the mistakes that cost rounds:
 
-- `check-fresh.sh` (child side) fails when the newest mise install predates boot, which is a reused build.
+- `check-fresh.sh` (child side) fails when the platform's log says it reused a build and skipped the setup script.
 - `check-hosts.sh` (parent side) fails when a checkout's `.claude/cloud/hosts.txt` names a host the environment does not allow.
 
 Repo-specific checks live in the repo's `.claude/cloud/verify.md`, read by the skill. `verify-claude-code-remote` stays for the Dotfiles environment and points here.

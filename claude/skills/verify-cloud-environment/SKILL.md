@@ -17,7 +17,7 @@ A repo keeps its cloud setup in `.claude/cloud/`: `setup.sh` (what its checkout 
 
 1. **Allowlist drift.** Write `get_environment`'s allowed hosts to a file, then run `scripts/check-hosts.sh <hosts-file> <checkout>...` over every checkout the environment serves. It fails naming the repo and host. Fix with `update_environment` (`add_allowed_hosts`) before spending a session.
 2. **Pick the revision.** Merged code runs as-is. An unmerged branch is pushed first and passed as `source_revision` by exact name. Until a repo's `.claude/cloud/` reaches the default branch, a session started from `main` gets only the base setup.
-3. **Bust the cache** when anything the setup reads changed. Setup results are cached; the key is the script text (inferred). Change the first line to `# cache-bust: <UTC ISO8601>` through `update_environment` (`script_change: "replaces the existing setup script"`). Edit only the session's own environment, see below.
+3. **Bust the cache**, every time. Setup results are cached; the key is the script text (inferred). A hook (`bin/claude-cloud-verify-hook`) denies a verification launch that has no bust since the last one. Change the first line to `# cache-bust: <UTC ISO8601>` through `update_environment` (`script_change: "replaces the existing setup script"`). Edit only the session's own environment, see below.
 
 ## Launch and read
 

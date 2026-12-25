@@ -16,7 +16,7 @@ Environment: `Dotfiles`, `env_0171dPgSqeMPNa5kmRtXVJhw`. Source: `https://github
 ## Launch
 
 1. **Pick the revision.** Merged code runs as-is. An unmerged branch is pushed first and passed as `source_revision` by exact name.
-2. **Bust the setup cache** when install code changed, or anything `install.sh` generates from (`claude/roles/`, `claude/stacks/`, the marketplaces). Only symlinked files are current without it. The environment docs say setup results are cached; that the key is the script text is inferred from round 4. Call `update_environment` with the script from `get_environment` and a new first line `# cache-bust: <UTC ISO8601>` (`script_change: "replaces the existing setup script"`). The user approves a card.
+2. **Bust the setup cache**, every time. Setup results are cached, and a hook (`bin/claude-cloud-verify-hook`) denies a verification launch that has no bust since the last one. Call `update_environment` with the script from `get_environment` and a new first line `# cache-bust: <UTC ISO8601>` (`script_change: "replaces the existing setup script"`). The user approves a card.
 3. **Start the child.** `create_session` with the environment id, the source, optional `source_revision`, `title: "Validate dotfiles cloud setup (<tag>)"`, and `prompt` = [validation-prompt.md](validation-prompt.md) with the revision and tag filled in. Keep the `session_id`.
 
 ## Doctor

@@ -24,6 +24,19 @@
     "enabled": false,
   },
   "hooks": {
+    "PreToolUse": [
+      // Denies a cloud verification session with no cache-bust since the last
+      // one, since it would test an old install.
+      {
+        "matcher": "mcp__claude-code-remote__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-cloud-verify-hook",
+          },
+        ],
+      },
+    ],
     "SessionStart": [
       // Puts mise's tools on the agent's PATH, ahead of the cloud image's. A
       // shell rc can't do it: Claude Code sources ~/.bashrc for functions and

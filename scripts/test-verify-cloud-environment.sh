@@ -23,10 +23,16 @@ expect() { # expect EXIT_CODE OUTPUT_PATTERN DESCRIPTION CMD...
   grep -q -- "$pat" <<< "$out" || bad "$what: output lacks '$pat' ($out)"
 }
 
-# Freshness: installs born after boot pass; installs older than boot fail; no install is unsure.
-expect 0 '^PASS' "fresh build" "$skill/check-fresh.sh" --boot 1000 --born 1500
-expect 1 'Reused build' "reused build" "$skill/check-fresh.sh" --boot 1000 --born 500
-expect 2 '^UNSURE' "no install" "$skill/check-fresh.sh" --boot 1000 --born 0
+# Freshness, with lines from real logs (2026-12-25): a fresh build passes, a reused one fails, and
+# a log that doesn't say is unsure.
+printf '%s\n' '{"attributes":{"session_mode":"new"},"level":"INFO","message":"Set session mode for environment"}' \
+  '{"level":"INFO","message":"Successfully executed init script"}' > "$tmp/fresh.log"
+echo '{"attributes":{"session_mode":"resume-cached"},"level":"INFO","message":"Set session mode for environment"}' > "$tmp/reused.log"
+head -1 "$tmp/fresh.log" > "$tmp/no-setup.log"
+expect 0 '^PASS' "fresh build" "$skill/check-fresh.sh" "$tmp/fresh.log"
+expect 1 'reused build' "reused build" "$skill/check-fresh.sh" "$tmp/reused.log"
+expect 2 '^UNSURE' "setup never ran" "$skill/check-fresh.sh" "$tmp/no-setup.log"
+expect 2 '^UNSURE' "no log" "$skill/check-fresh.sh" "$tmp/missing.log"
 
 # Allowlist drift, with the real skift hosts file and an environment missing two of its hosts.
 mkdir -p "$tmp/skift/.claude/cloud"

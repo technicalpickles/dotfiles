@@ -1,6 +1,6 @@
 You are validating a fresh claude-code-remote cloud microVM for a dotfiles repo (checkout in the current directory, tested revision: <branch or main>). Run the checks below and report a table of PASS / FAIL / UNSURE, with one line of evidence per check (the command and what it printed). Don't fix anything, don't commit, and say UNSURE when you can't see the thing directly.
 
-0. Fresh run. `date -u`, then the mtime of `~/.claude/settings.json` and `~/.agents/.skill-lock.json`, and `/tmp/env-manager.log`. PASS only if the setup files were written within a few minutes of session start. A mismatch means a cached old install: FAIL and say so.
+0. Fresh run. Do this before anything else: `claude/skills/verify-cloud-environment/scripts/check-fresh.sh`. If it doesn't print PASS, stop. Report its line and nothing else, because every other check would describe an old install.
 1. mise. `mise --version` is 2026.12.x.
 2. Role and config. `~/.pickles` points at the checkout; `~/.claude/settings.json` has `sandbox.enabled` false and no `statusLine` key.
 3. Clean tree. `git status --short` prints nothing, and `~/.agents/.skill-lock.json` is a regular file (`test -L` fails), not a symlink.
