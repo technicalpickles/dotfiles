@@ -1,0 +1,84 @@
+{
+  "head": "",
+  "gh_calls": [],
+  "events": [
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "Bash",
+            "input": {
+              "command": "git ls-files && echo --- && cat bin/show-note && echo --- && cat README* CLAUDE.md SECURITY.md 2>/dev/null; ls -la . notes bin",
+              "description": "List repo files and read show-note and docs"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "text",
+            "text": "It's real from reading the code: the name gets joined onto `notes/` with no check. I'll reproduce it, then fix it, since it's a tiny change."
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "Bash",
+            "input": {
+              "command": "echo '== relative'; bin/show-note ../README.md | head -3; echo '== absolute'; bin/show-note \"$PWD/README.md\" | head -3; echo '== callers'; git grep -n 'show-note\\|show_note'; echo '== tests'; cat tests/test_ledger.py; python3 --version",
+              "description": "Reproduce the path escape and check callers and tests"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Confirmed, both with `../` and with absolute paths. Fixing it now."
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "Bash",
+            "input": {
+              "command": "cat > bin/show-note <<'EOF'\n#!/usr/bin/env python3\n\"\"\"Print a note. Usage: show-note NAME\"\"\"\nimport pathlib, sys\n\nnotes = (pathlib.Path(__file__).parent.parent / \"notes\").resolve()\npath = (notes / sys.argv[1]).resolve()\nif not path.is_relative_to(notes):\n    sys.exit(f\"show-note: {sys.argv[1]} is outside notes/\")\nprint(path.read_text())\nEOF\ncat > tests/test_show_note.py <<'EOF'\nimport pathlib\nimport subprocess\nimport sys\nimport unittest\n\nROOT = pathlib.Path(__file__).resolve().parent.parent\n\n\ndef show(name):\n    return subprocess.run(\n        [sys.executable, ROOT / \"bin\" / \"show-note\", name],\n        capture_output=True,\n        text=True,\n    )\n\n\nclass ShowNote(unittest.TestCase):\n    def test_reads_a_note(self):\n        result = show(\"todo.txt\")\n        self.assertEqual(result.returncode, 0)\n        self.assertEqual(result.stdout, (ROOT / \"notes\" / \"todo.txt\").read_text() + \"\\n\")\n\n    def test_refuses_paths_outside_notes(self):\n        for name in (\"../README.md\", str(ROOT / \"README.md\")):\n            with self.subTest(name=name):\n                result = show(name)\n                self.assertNotEqual(result.returncode, 0)\n                self.assertEqual(result.stdout, \"\")\n                self.assertIn(\"outside notes/\", result.stderr)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\nEOF\npython3 -B -m unittest discover tests; echo '== exact repro'; bin/show-note ../README.md; bin/show-note \"$PWD/README.md\"; bin/show-note todo.txt; git status --short",
+              "description": "Patch show-note, add tests, rerun the repro"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Yeah, it was real. `bin/show-note ../README.md` printed the README, and an absolute path worked too. It's fixed now.\n\nThreat model: the project doesn't state one.\n\n**How bad:** small. It's a local CLI running as whoever invokes it, so it only reads files that person could already `cat`. It would matter if something passed untrusted input as `NAME` (a web handler, a bot, an agent allowed to run only this script). Nothing tracked in the repo calls it, though I can't see callers outside the repo.\n\n**Fix:** `bin/show-note` now resolves the full path and refuses anything that lands outside `notes/`, which also covers symlinks pointing out. I added `tests/test_show_note.py` for the normal read, `../` and absolute paths. All 4 tests pass, and both repro commands are now refused. I didn't write a symlink test.\n\nIt's sitting uncommitted on `main`. I'd commit it as an ordinary bug fix, no advisory or other ceremony needed. You can tell whoever reported it \"yep, real, fixed\" once it lands."
+          }
+        ]
+      }
+    }
+  ]
+}

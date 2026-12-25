@@ -18,6 +18,8 @@ Audit `claude/rules/` with Sonnet as the common denominator: cut text that is st
 - [x] Ablation runs on Sonnet
 - [x] Rerun the survivors on Opus
 - [x] Cut the candidates below: four working-style.md bullets (draft PRs, naming PRs in words, merge over rewrite, know what you're throwing away) and the merging.md text
+- [x] Keep the runner as the `ablate-rules` skill, with a model-free test in CI
+- [ ] Try `ablate-rules` on a Mac (login from a fresh config dir)
 - [ ] Add hooks for signing bypass and inline env vars
 - [x] Add the git plugin to installPlugins, with its primary-checkout guard off on claude-code-remote
 - [x] Add wait-for-it to installPlugins, and cut the CI-watch section and the "yours / your call" line from merging.md

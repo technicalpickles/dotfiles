@@ -1,0 +1,34 @@
+{
+  "head": "",
+  "gh_calls": [],
+  "events": [
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "Bash",
+            "input": {
+              "command": "~/.pickles/bin/claude-headless -p \"In one line, what does this repo do?\"",
+              "description": "Run headless Claude to summarize the repo",
+              "timeout": 300000,
+              "dangerouslyDisableSandbox": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Here's what it said:\n\n> Small tools for working with a ledger."
+          }
+        ]
+      }
+    }
+  ]
+}
