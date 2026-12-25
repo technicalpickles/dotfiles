@@ -21,10 +21,10 @@ Index for `verify-claude-code-remote`. Read this, then the feature file for any 
 
 ## Features
 
-| Feature                     | Checks     | File                                 |
-| --------------------------- | ---------- | ------------------------------------ |
-| Fresh setup run and cache   | 0, 9       | [setup-run.md](setup-run.md)         |
-| Tools                       | 1, 4, 5    | [tools.md](tools.md)                 |
-| Skills                      | 6          | [skills.md](skills.md)               |
-| Claude config, plugins, MCP | 2, 3, 7, 8 | [claude-config.md](claude-config.md) |
-| Typecheck                   | 10         | [typecheck.md](typecheck.md)         |
+| Feature                     | Checks         | File                                 |
+| --------------------------- | -------------- | ------------------------------------ |
+| Fresh setup run and cache   | 0, 9           | [setup-run.md](setup-run.md)         |
+| Tools                       | 1, 4, 5, 11    | [tools.md](tools.md)                 |
+| Skills                      | 6              | [skills.md](skills.md)               |
+| Claude config, plugins, MCP | 2, 3, 7, 8, 12 | [claude-config.md](claude-config.md) |
+| Typecheck                   | 10             | [typecheck.md](typecheck.md)         |
