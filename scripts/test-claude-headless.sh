@@ -10,7 +10,8 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tool="$root/bin/claude-headless"
 tmp="$(mktemp -d)"
-trap 'tmux -L claude-headless kill-server 2>/dev/null || true; rm -rf "$tmp"' EXIT
+# No kill-server: real nested runs share this tmux server, and the wrapper ends its own session.
+trap 'rm -rf "$tmp"' EXIT
 
 stub="$tmp/claude-stub"
 cat > "$stub" << 'EOF'
@@ -42,6 +43,17 @@ check "wrapper strips the leaked env" "$(grep -c 'poison=unset' <<< "$out")" "1"
 check "wrapper passes args with spaces and quotes intact" "$(grep -c 'arg=\[two words\]' <<< "$out")" "1"
 check "wrapper passes the quoted flag intact" "$(grep -c "arg=\[--flag=it's\]" <<< "$out")" "1"
 check "wrapper propagates the exit code" "$rc" "7"
+
+killed="$tmp/killed-stub"
+printf '#!/bin/bash\ntmux kill-session\nsleep 5\n' > "$killed"
+chmod +x "$killed"
+set +e
+start=$SECONDS
+CLAUDE_HEADLESS_BIN="$killed" CLAUDE_HEADLESS_TIMEOUT=20 "$tool" -p hi > /dev/null 2>&1
+rc=$?
+set -e
+check "a killed session exits 125" "$rc" "125"
+check "a killed session is noticed before the timeout" "$((SECONDS - start < 10))" "1"
 
 set +e
 "$tool" > /dev/null 2>&1
