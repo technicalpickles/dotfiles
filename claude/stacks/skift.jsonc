@@ -1,4 +1,5 @@
 {
+  "excludeRoles": ["claude-code-remote"],
   // skift is the backlog (claude/rules/skift.md, ADR 0072). `skift admin`
   // stays under the defaults: its --help prints the database URL with the
   // password (steading-ai/skift#190).

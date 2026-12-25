@@ -82,7 +82,13 @@ link_directory_contents() {
   # config/herdr-app is file-linked the same way, for the same reason.
   # config/herdr-core is file-linked likewise (templates only).
   local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
+  # A cloud session gets only what something there reads (ADR 0080): mise's
+  # global config, and the ignore file home/.gitconfig.d/common points at.
+  local cloud_links=" config/mise home/.gitignore "
   for linkable in $(find_targets "${directory}"); do
+    if [ "${DOTPICKLES_ROLE:-}" = "claude-code-remote" ] && [[ "$cloud_links" != *" $linkable "* ]]; then
+      continue
+    fi
     local should_skip=false
     for s in "${skip[@]}"; do
       if [[ "$linkable" = "$s" ]]; then

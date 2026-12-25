@@ -15,6 +15,8 @@
   //     null drops the key from the merged settings (see claudeconfig.sh).
   "statusLine": null,
   "env": {
+    // base sets zsh, which the cloud image doesn't have.
+    "SHELL": "/bin/bash",
     // The git plugin denies commits in a primary checkout, because other
     // sessions may share it. A cloud container has one session, and it works in
     // the primary checkout.
@@ -22,5 +24,48 @@
   },
   "sandbox": {
     "enabled": false,
+  },
+  "hooks": {
+    "PreToolUse": [
+      // Denies a cloud verification session with no cache-bust since the last
+      // one, since it would test an old install.
+      {
+        "matcher": "mcp__claude-code-remote__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-cloud-verify-hook",
+          },
+        ],
+      },
+    ],
+    // Records cache-busts and launches for the hook above.
+    "PostToolUse": [
+      {
+        "matcher": "mcp__claude-code-remote__(create_session|update_environment)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-cloud-verify-hook",
+          },
+        ],
+      },
+    ],
+    "SessionStart": [
+      // Puts mise's tools on the agent's PATH, ahead of the cloud image's. A
+      // shell rc can't do it: Claude Code sources ~/.bashrc for functions and
+      // aliases, then sets PATH back to its own process's PATH. $CLAUDE_ENV_FILE
+      // is read after that. ~/.pickles/bin goes before the shims, as in
+      // home/.zshenv, so its wrappers (renovate) win. See #212.
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'export PATH=\"$HOME/.pickles/bin:$HOME/.local/share/mise/shims:$PATH\"' >> \"$CLAUDE_ENV_FILE\"",
+          },
+        ],
+      },
+    ],
   },
 }

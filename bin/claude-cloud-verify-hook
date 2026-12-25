@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Claude Code hook for the claude-code-remote tools. Cloud setup results are
+# cached, so a verification session started without a cache-bust tests an old
+# install. There is no "did install code change?" exception: that call was made
+# wrongly often enough to be the reason this exists.
+#
+#   PostToolUse  a changed setup script sets a marker; a verification launch
+#                clears it. PostToolUse only fires when the call succeeded.
+#   PreToolUse   denies a verification launch when there is no marker.
+#
+# The marker is our own file because the transcript is written in the
+# background, and can lack the call made just before this one.
+#
+# A verification launch is one whose prompt runs check-fresh.sh, or opens like
+# verify-claude-code-remote's validation-prompt.md. A helper session told to
+# change another environment's cache-bust line counts as a bust.
+#
+# Wired from claude/roles/claude-code-remote.jsonc. Tested by
+# scripts/test-cloud-verify-hook.sh.
+set -uo pipefail
+
+read -r event session kind < <(jq -r '
+  (.tool_input.prompt // "") as $prompt
+  | [.hook_event_name, .session_id,
+     if .tool_name == "mcp__claude-code-remote__update_environment" then
+       (if .tool_input.setup_script then "bust" else "other" end)
+     elif $prompt | test("check-fresh\\.sh|validating a fresh") then "verify"
+     elif $prompt | test("cache-bust") then "bust"
+     else "other" end]
+  | join(" ")' 2> /dev/null) || exit 0
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/claude-cloud-verify"
+marker="$state/$session"
+
+case "$event $kind" in
+  "PostToolUse bust") mkdir -p "$state" && touch "$marker" ;;
+  "PostToolUse verify") rm -f "$marker" ;;
+  "PreToolUse verify")
+    [ -e "$marker" ] || jq -cn '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Setup results are cached, so this session would test an old install. Bust the cache first, even if you think nothing the setup reads has changed: call update_environment with the setup script from get_environment and a new first line `# cache-bust: <UTC ISO8601>`, then start this session again. Each verification launch needs its own bust."}}'
+    ;;
+esac
+exit 0
