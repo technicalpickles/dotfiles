@@ -33,5 +33,5 @@ On `claude-code-remote`:
 ### Negative
 
 - A new file that cloud sessions do need has to be added to the allowlist in `functions.sh`.
-- Cloud commits stay unsigned. The platform's key only verifies for `noreply@anthropic.com`, and we want our own identity on them.
+- Cloud commits stay unsigned. The platform's key only verifies when the committer is `noreply@anthropic.com`. Tested on GitHub: with us as author and Claude as committer a signed commit is Verified, and with us as both it is not (`unknown_key`).
 - The image's `.bashrc` and git settings now apply, so a platform change to them reaches our sessions.

@@ -10,7 +10,7 @@ source functions.sh
 # apply git identity" on every start (#213). When it can read the file, it sets
 # user.name and user.email to Claude's after this runs, so ours come from
 # includes, which git reads later. Signing goes off because the platform's key
-# only verifies for noreply@anthropic.com. See ADR 0080.
+# only verifies when the committer is noreply@anthropic.com. See ADR 0080.
 if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
   echo "🔨 adding our settings to the cloud image's ~/.gitconfig"
   fragments="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/home/.gitconfig.d"

@@ -1,7 +1,7 @@
 ---
 # dotfiles-lk80
 title: Install only what a cloud session uses
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-25T12:00:00Z
@@ -18,4 +18,4 @@ The `claude-code-remote` install linked all of `home/` and `config/`, most of it
 - [x] Skip SSH, taskwarrior and the vim submodule
 - [x] Leave out permission stacks, marketplaces and the herdr plugin that can't be used there
 - [x] Test in CI, `scripts/test-cloud-install.sh`
-- [ ] Verify in a fresh cloud session, and in one that reuses its build
+- [x] Verify in a fresh cloud session (007b32c: checks 0 to 13 pass), and in one that reuses its build (identity still ours)

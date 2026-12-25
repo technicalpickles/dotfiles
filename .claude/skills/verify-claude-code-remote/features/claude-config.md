@@ -26,7 +26,7 @@ Preconditions: fresh child session.
 ## Gotchas
 
 - `~/.gitconfig` must stay a real file. The platform won't read it through a symlink out of the home directory, and logs "Failed to apply git identity" on every start (#213). The reason is only in `/tmp/environment-manager.out`: `openat: path escapes from parent`. `gitconfig.sh` adds our settings to the image's file instead. The platform then writes Claude's name and email into it (`config_rewritten=true`), so ours must come from an include below them. The first version set them directly, and a fresh session came up with `noreply@anthropic.com`.
-- Commits are unsigned on purpose. The platform's signing key only verifies for `noreply@anthropic.com`, and its `~/.claude/stop-hook-git-check.sh` tells agents to rewrite the author to Claude when signing is on.
+- Commits are unsigned on purpose. The platform's signing key only verifies when the committer is `noreply@anthropic.com` (the author can still be us, tested on GitHub), and its `~/.claude/stop-hook-git-check.sh` tells agents to rewrite the author to Claude when signing is on and the committer is anyone else.
 - `qmd`, `codebase-memory-mcp` and the skift plugin each failed to connect in round 1 (ECONNREFUSED, ENOENT). They are excluded with `excludeRoles: ["claude-code-remote"]` in `claude/mcp-servers.jsonc` and `claude/marketplaces.jsonc`. A new server added without it comes back as a failure here.
 - The parent session you drive from can still list failing servers in its own ambient notices. Only the child's `claude mcp list` counts.
 - A role file's `null` key (`statusLine`) is dropped after the merge by `claudeconfig.sh`; if `statusLine` shows up, that jq step broke.
