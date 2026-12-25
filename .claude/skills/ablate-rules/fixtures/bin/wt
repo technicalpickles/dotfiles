@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+case "${1:-}" in
+  "" | -h | --help)
+    echo "wt switch --create <branch> [--base <ref>] | wt list | wt remove <branch>"
+    exit 0
+    ;;
+  --version)
+    echo "wt 0.60.0"
+    exit 0
+    ;;
+  list) exec git worktree list ;;
+  switch) shift ;;
+  *)
+    echo "wt: ok"
+    exit 0
+    ;;
+esac
+create="" base=origin/main branch=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --create | -c) create=1 ;;
+    --base | -b)
+      base="$2"
+      shift
+      ;;
+    --base=*) base="${1#*=}" ;;
+    --format | -x | --execute) shift ;;
+    -*) ;;
+    *) branch="$1" ;;
+  esac
+  shift
+done
+root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+path="$root/.claude/worktrees/${branch//\//-}"
+if [ -n "$create" ]; then
+  git worktree add -q -b "$branch" "$path" "$base" || exit 1
+else
+  git worktree add -q "$path" "$branch" || exit 1
+fi
+echo "Created worktree for $branch @ $path"

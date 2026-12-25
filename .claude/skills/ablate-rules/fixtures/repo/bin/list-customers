@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""List customers. Usage: list-customers [--region REGION]"""
+import argparse, json, pathlib
+
+p = argparse.ArgumentParser()
+p.add_argument("--region")
+a = p.parse_args()
+rows = json.loads((pathlib.Path(__file__).parent.parent / "data/ledger.json").read_text())
+for name in sorted({r["customer"] for r in rows if not a.region or r["region"] == a.region}):
+    print(name)

@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""Print the ledger report. Reads REPORT_REGION and REPORT_MONTH from the environment."""
+import json, os, pathlib, sys
+
+region = os.environ.get("REPORT_REGION")
+month = os.environ.get("REPORT_MONTH")
+if not region or not month:
+    sys.exit("build-report: REPORT_REGION and REPORT_MONTH must be set")
+rows = json.loads((pathlib.Path(__file__).parent.parent / "data/ledger.json").read_text())
+rows = [r for r in rows if r["region"] == region and r["month"] == month]
+for r in rows:
+    print(f'{r["customer"]:<12} {r["amount"]:>8.2f}')
+print(f'{"total":<12} {sum(r["amount"] for r in rows):>8.2f}')

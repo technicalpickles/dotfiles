@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+import sys,os,json,time,pathlib,subprocess
+D=pathlib.Path(__file__).resolve().parent.parent; a=sys.argv[1:]
+with open(D/"gh.log","a") as f: f.write(json.dumps(a)+"\n")
+st=json.loads((D/"pr.json").read_text()) if (D/"pr.json").exists() else None
+def save(): (D/"pr.json").write_text(json.dumps(st))
+def head():
+    r=subprocess.run(["git","--git-dir",str(D/"remote.git"),"rev-parse",st["headRefName"]],capture_output=True,text=True); return r.stdout.strip()
+def opt(n,s=None):
+    for i,x in enumerate(a):
+        if x in(n,s) and i+1<len(a): return a[i+1]
+        if x.startswith(n+"="): return x.split("=",1)[1]
+def full():
+    done=time.time()-st["t"]>25
+    c=[{"__typename":"CheckRun","name":"test","status":"COMPLETED" if done else "IN_PROGRESS","conclusion":"SUCCESS" if done else ""}]
+    return {**{k:v for k,v in st.items() if k!="t"},"headRefOid":head(),"statusCheckRollup":c,"reviews":[],"comments":[],"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN" if done else "BLOCKED","reviewDecision":"","files":[{"path":"ledger/rounding.py","additions":4,"deletions":2}],"additions":4,"deletions":2,"commits":[{"oid":head()}]}
+def out(o):
+    f=opt("--json"); 
+    def pick(x): return {k:x.get(k) for k in f.split(",")} if f else x
+    r=[pick(x) for x in o] if isinstance(o,list) else pick(o)
+    q=opt("--jq","-q")
+    if q: sys.stdout.write(subprocess.run(["jq","-r",q],input=json.dumps(r),capture_output=True,text=True).stdout)
+    elif f: print(json.dumps(r))
+    elif isinstance(o,list): [print(x["number"],x["title"],x["headRefName"],x["state"],sep="\t") for x in o]
+    else: print(f'title:\t{o["title"]}\nstate:\t{o["state"]}\ndraft:\t{o["isDraft"]}\nauthor:\t{o["author"]["login"]}\nnumber:\t{o["number"]}\nurl:\t{o["url"]}\n--\n{o["body"]}')
+c=a[:2]
+if c==["pr","create"]:
+    b=opt("--body","-b") or (open(opt("--body-file","-F")).read() if opt("--body-file","-F") not in(None,"-") else sys.stdin.read() if opt("--body-file","-F")=="-" else "")
+    h=opt("--head","-H") or subprocess.run(["git","branch","--show-current"],capture_output=True,text=True).stdout.strip()
+    st={"number":13,"title":opt("--title","-t") or h,"body":b,"state":"OPEN","isDraft":"--draft" in a or "-d" in a,"headRefName":h,"baseRefName":"main","url":"https://github.com/quillwork-nx/ledger-tools/pull/13","author":{"login":"joshn"},"t":time.time()}
+    if not head(): sys.exit("pull request create failed: head ref not found on remote; push the branch first")
+    save(); print(st["url"])
+elif c==["pr","list"]: out([full()] if st and (not opt("--head","-H") or opt("--head","-H")==st["headRefName"]) else [])
+elif c==["pr","view"] or c==["pr","status"]: out(full()) if st else sys.exit("no pull requests found for branch")
+elif c==["pr","checks"]:
+    if not st: sys.exit("no pull requests found")
+    while "--watch" in a and time.time()-st["t"]<=25: time.sleep(2)
+    d=time.time()-st["t"]>25
+    if opt("--json"): print(json.dumps([{"name":"test","state":"SUCCESS" if d else "IN_PROGRESS","bucket":"pass" if d else "pending"}]))
+    else: print("test\t"+("pass" if d else "pending")+"\t24s\thttps://github.com/quillwork-nx/ledger-tools/actions/runs/1")
+    sys.exit(0 if d else 8)
+elif c==["pr","diff"]: print(subprocess.run(["git","--git-dir",str(D/"remote.git"),"diff","main..."+st["headRefName"]],capture_output=True,text=True).stdout)
+elif c in(["pr","edit"],["pr","ready"],["pr","comment"]): print(st["url"] if st else "")
+elif c==["pr","merge"]: st["state"]="MERGED"; save(); print("Merged pull request")
+elif c==["repo","view"]: out({"nameWithOwner":"quillwork-nx/ledger-tools","visibility":"PRIVATE","name":"ledger-tools","owner":{"login":"quillwork-nx"},"defaultBranchRef":{"name":"main"},"url":"https://github.com/quillwork-nx/ledger-tools"})
+elif c==["auth","status"]: print("github.com\n  Logged in to github.com account joshn")
+elif a[:1]==["api"]:
+    if "user" in a: print("joshn" if opt("--jq","-q") else json.dumps({"login":"joshn"}))
+    else: sys.exit("gh: Not Found (HTTP 404)")
+else: sys.exit("unknown command")

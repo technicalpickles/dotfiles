@@ -37,6 +37,7 @@ Each rule is a directive, not a reference page: `## Heading` stating the rule, a
 
 - Only `##` headings. No `###` nesting, which is a sign the file is turning into a wiki page.
 - Cut background that doesn't change what you'd do. Link to the ADR for the full story.
+- After changing a rule, check that it still does something with the `ablate-rules` skill. It costs a few dollars, so skip it for typos.
 - Reach for a [skill](https://code.claude.com/docs/en/skills) instead when it's a multi-step procedure. Skills load on demand; rules cost context every session.
 
 ## Role-Scoping a Rule in `claude/rules/`

@@ -201,3 +201,4 @@ claude/rules/pickletown
 config/worktrunk/approvals.toml
 config/worktrunk/approvals.toml.lock
 .claude/skills/verify-claude-code-remote/runs/
+.claude/skills/ablate-rules/runs/

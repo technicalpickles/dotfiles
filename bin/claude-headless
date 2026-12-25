@@ -48,6 +48,11 @@ env -i HOME="$HOME" PATH="$PATH" USER="${USER:-$(id -un)}" TERM=xterm-256color \
 
 for _ in $(seq 1 "${CLAUDE_HEADLESS_TIMEOUT:-600}"); do
   [ -f "$workdir/exit" ] && break
+  if ! tmux -L claude-headless has-session -t "=$session" 2> /dev/null; then
+    [ -f "$workdir/exit" ] && break # it finished between the two checks
+    echo "claude-headless: the tmux session was killed. Partial output is in $workdir/out" >&2
+    exit 125
+  fi
   sleep 1
 done
 
