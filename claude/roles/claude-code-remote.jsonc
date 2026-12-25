@@ -14,6 +14,12 @@
   //   - No statusline. No cloud surface renders one, and cship isn't installed there.
   //     null drops the key from the merged settings (see claudeconfig.sh).
   "statusLine": null,
+  "env": {
+    // The git plugin denies commits in a primary checkout, because other
+    // sessions may share it. A cloud container has one session, and it works in
+    // the primary checkout.
+    "PICKLED_GIT_PRIMARY_GUARD": "off",
+  },
   "sandbox": {
     "enabled": false,
   },

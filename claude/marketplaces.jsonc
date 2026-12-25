@@ -98,6 +98,12 @@
     "pstack@pstack-claude",
     // Extra pstack principles and the unresolved-caveats Stop hook. Needs pstack.
     "picklestack@pickled-claude-plugins",
+    // CI watching: ci-wait.sh, and the Stop hook that blocks a turn ending on
+    // pending CI. claude/rules/merging.md relies on it.
+    "wait-for-it@pickled-claude-plugins",
+    // Commit, PR and worktree skills, plus the hook that keeps agents out of a
+    // shared primary checkout (off in claude/roles/claude-code-remote.jsonc).
+    "git@pickled-claude-plugins",
     "skift@skift",
     // Side sessions and a session-start note for the Herdr desktop app. Silent
     // outside a Herdr terminal (no HC_TERMINAL_ID).

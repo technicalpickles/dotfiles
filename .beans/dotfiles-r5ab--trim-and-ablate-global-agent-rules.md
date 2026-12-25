@@ -17,9 +17,10 @@ Audit `claude/rules/` with Sonnet as the common denominator: cut text that is st
 - [x] Trim background and enforced text
 - [x] Ablation runs on Sonnet
 - [x] Rerun the survivors on Opus
-- [ ] Decide on the cut candidates below
-- [ ] Add hooks for signing bypass and inline env vars, and the "Merging is yours" phrase to the CI hook
-- [ ] Add wait-for-it to installPlugins
+- [x] Cut the candidates below: four working-style.md bullets (draft PRs, naming PRs in words, merge over rewrite, know what you're throwing away) and the merging.md text
+- [ ] Add hooks for signing bypass and inline env vars
+- [x] Add the git plugin to installPlugins, with its primary-checkout guard off on claude-code-remote
+- [x] Add wait-for-it to installPlugins, and cut the CI-watch section and the "yours / your call" line from merging.md
 
 ## Ablation results (2026-12-24)
 
@@ -35,7 +36,7 @@ No difference with or without rules (every run passed): draft PRs, watching CI, 
 
 "Close before reporting": the first batch suggested the trim hurt it on the stale-cache task (6/6 before, 3/6 after). Fresh runs with the old bullet restored gave 7/12 against 6/12, so the trim stays.
 
-Cut candidates, by the rule set before the runs: the text behind the "no difference" checks. The CI-watch check ran with wait-for-it loaded, so that text stays at least until the plugin is in installPlugins.
+Cut candidates, by the rule set before the runs: the text behind the "no difference" checks. The CI-watch check ran with wait-for-it loaded, so its text went only once the plugin was in installPlugins. One sentence pointing at the skill stays.
 
 Second set, trimmed rules against no rules, three runs each. Sonnet and Opus gave the same scores:
 
@@ -52,3 +53,5 @@ The last two ran with the git and picklestack plugins loaded; the git skill alre
 Not tested: the rest of working-style, and the role-scoped rules.
 
 Gotcha: user rules don't load from a `CLAUDE_CONFIG_DIR` under `/tmp`. The first 54 runs were void because of it. Ask the arm to list its rule headings before trusting a run.
+
+Rerun on the final text after all the cuts (draft, status, sync and stale tasks, three runs each on Sonnet and Opus): every cut behavior still passed 6/6. The ready/not ready verdict passed 5/6, the same as before the cuts.
