@@ -17,20 +17,7 @@ fi
 # Enable the subsequent settings only in interactive sessions
 case $- in
   *i*) ;;
-  *)
-    # Cloud agents run in bash, and Claude Code takes their PATH from sourcing
-    # this file in a non-interactive shell, so mise has to be set up before the
-    # return. Shims, not full activation: they follow each repo's versions
-    # without a prompt hook, and beat the image's uv in ~/.local/bin. Then
-    # ~/.pickles/bin goes first, as in .zshenv, so its wrappers beat the shims.
-    # Gated to the cloud role: claude/roles/base.jsonc points the others at zsh,
-    # where .zshenv does this.
-    if [[ "$DOTPICKLES_ROLE" == claude-code-remote ]] && command -v mise > /dev/null 2>&1; then
-      eval "$(mise activate bash --shims)"
-      export PATH="$HOME/.pickles/bin:$PATH"
-    fi
-    return
-    ;;
+  *) return ;;
 esac
 
 # mise-managed tool paths (~/.local/bin, ~/bin, ~/.cargo/bin, etc. -- see

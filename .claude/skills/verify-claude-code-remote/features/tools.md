@@ -25,7 +25,7 @@ Preconditions: a fresh child session (check 0 PASS).
 ## Gotchas
 
 - Check 5 asks mise what's installed, so it passes even when agents can't reach any of it (#212). Only check 11 covers that.
-- Claude Code builds the Bash tool's PATH once per start, by sourcing `~/.bashrc` in a non-interactive bash. Editing `home/.bashrc` doesn't change the running session, and `bash -ic` takes a different branch of the file. Test with a fresh child.
+- A shell startup file can't set the agent's PATH. Claude Code sources `~/.bashrc` but keeps only its functions, options and aliases, then sets PATH back to its own process's PATH. Sourcing `.bashrc` by hand looks like it works, and a fresh session still fails. The PATH comes from a `SessionStart` hook in `claude/roles/claude-code-remote.jsonc` that writes to `$CLAUDE_ENV_FILE`. Test with a fresh child.
 - In this repo `node` is the version `mise.toml` pins, not the global one. The first call installs it.
 - Extra tools (bun, rust, xurl, pkl) show in `mise ls` from the base `dotfiles.toml`. Not a failure; the prompt lists what must be absent.
 - A missing tool with an attestation or download error means a blocked host. Compare against the allowlist in Doctor. Known hosts: `tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com`, `downloads.sqlc.dev`, `mise.jdx.dev`.

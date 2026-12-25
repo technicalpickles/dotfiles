@@ -10,14 +10,14 @@ updated_at: 2026-12-25T05:32:57Z
 
 https://github.com/technicalpickles/dotfiles/issues/212
 
-`home/.bashrc` returned before `mise activate` in a non-interactive shell, and that is the shell Claude Code reads the cloud agent's PATH from.
+Cause: Claude Code sets the agent's PATH to its own process's PATH, which the cloud platform fixes before `install.sh` runs. It sources `~/.bashrc` for functions, options and aliases only, so the early return the issue blames doesn't matter. A `.bashrc` fix (47ca979) passed when sourced by hand and failed in a fresh session.
 
-Fix: on `claude-code-remote`, the non-interactive branch activates mise shims and puts `~/.pickles/bin` first. Full activation was rejected: it leaves the image's `uv` ahead of mise's (`path.toml` puts `~/.local/bin` first) and copies mise's `cd` and prompt hooks into every agent shell.
+Fix: a `SessionStart` hook in `claude/roles/claude-code-remote.jsonc` writes the PATH to `$CLAUDE_ENV_FILE`, which Claude Code reads afterwards. `home` and `work` set `GIT_SSH_COMMAND` the same way.
 
 ## Checklist
 
 - [x] Confirm the cause
-- [x] Fix `home/.bashrc` for the cloud role only
-- [x] Regression test, `scripts/test-bashrc-agent-path.sh`
+- [x] Set the PATH in the cloud role only
+- [x] Regression test, `scripts/test-cloud-agent-path.sh`
 - [x] Check 11 in `verify-claude-code-remote`
 - [ ] Verify in a fresh cloud session

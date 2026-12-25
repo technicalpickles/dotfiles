@@ -23,4 +23,22 @@
   "sandbox": {
     "enabled": false,
   },
+  "hooks": {
+    "SessionStart": [
+      // Puts mise's tools on the agent's PATH, ahead of the cloud image's. A
+      // shell rc can't do it: Claude Code sources ~/.bashrc for functions and
+      // aliases, then sets PATH back to its own process's PATH. $CLAUDE_ENV_FILE
+      // is read after that. ~/.pickles/bin goes before the shims, as in
+      // home/.zshenv, so its wrappers (renovate) win. See #212.
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'export PATH=\"$HOME/.pickles/bin:$HOME/.local/share/mise/shims:$PATH\"' >> \"$CLAUDE_ENV_FILE\"",
+          },
+        ],
+      },
+    ],
+  },
 }

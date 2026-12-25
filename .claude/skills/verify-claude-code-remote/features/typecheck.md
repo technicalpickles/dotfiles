@@ -15,7 +15,7 @@
 
 Preconditions: fresh child session; network allows the npm registry.
 
-- **Typecheck.** Check 10: `npm run typecheck` exits 0 after an `npm ci`; `node_modules/.bin/tsc -v` is 5.9.x.
+- **Typecheck.** Check 10: `npm run typecheck` exits 0 after an `npm ci`; `jq -r .version node_modules/typescript/package.json` is 5.9.x (permission rules deny commands that name `tsc`).
 - **Prettier.** `bin/prettier --check claude/mcp-servers.jsonc` exits 0. Tree stays clean.
 
 ## Gotchas
