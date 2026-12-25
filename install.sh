@@ -69,8 +69,11 @@ if running_macos; then
   brew_bundle
 fi
 
-git submodule init
-git submodule update
+# The only submodule is a vim plugin, which a cloud session doesn't use.
+if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+  git submodule init
+  git submodule update
+fi
 
 link_directory_contents home
 
@@ -135,8 +138,11 @@ fi
 echo
 
 ./gitconfig.sh
-./sshconfig.sh
-./taskrc.sh
+# Cloud sessions have no SSH and no taskwarrior.
+if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+  ./sshconfig.sh
+  ./taskrc.sh
+fi
 
 if running_macos; then
   ./karabinerconfig.sh

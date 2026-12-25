@@ -14,9 +14,7 @@ Cause: our `~/.gitconfig` symlink. `/tmp/environment-manager.out` has the error 
 
 Control: a session on the Default environment (no setup script, plain `~/.gitconfig`, same runner version) logged "Applied git identity".
 
-Decision: no config change. Our identity is already in place, and on the control the step changed nothing (`config_rewritten=false`, `coauthor_hooks=false`). The control's Claude identity came from the image's own `~/.gitconfig`. Making `~/.gitconfig` a real file would only quiet the log, and would let the platform edit our git config. The `verify-claude-code-remote` skill now says the line is expected, and check 12 covers the identity.
-
-Side effect of the same symlink, separate from the error: it replaces the image's `~/.gitconfig`, which turns on commit signing, so cloud commits are unsigned. Main doesn't require signatures.
+Decision: first documented as harmless, which it was, but every cloud agent would still trip over it. Fixed in dotfiles-lk80: `~/.gitconfig` stays a real file on this role.
 
 ## Checklist
 

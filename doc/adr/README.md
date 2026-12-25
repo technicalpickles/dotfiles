@@ -78,3 +78,4 @@
 - [77. cloud-environment-settings-live-outside-git](0077-cloud-environment-settings-live-outside-git.md)
 - [78. run-repo-tools-from-the-lockfile](0078-run-repo-tools-from-the-lockfile.md)
 - [79. cloud-environment-verification-is-a-user-level-skill](0079-cloud-environment-verification-is-a-user-level-skill.md)
+- [80. link-only-what-a-cloud-session-uses](0080-link-only-what-a-cloud-session-uses.md)

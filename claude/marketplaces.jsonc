@@ -27,7 +27,7 @@
     "superpowers-marketplace": {
       "repo": "obra/superpowers-marketplace",
       "autoUpdate": true,
-      "excludeRoles": [],
+      "excludeRoles": ["claude-code-remote"],
     },
     "pickled-claude-plugins": {
       "repo": "technicalpickles/pickled-claude-plugins",
@@ -41,12 +41,12 @@
     "claude-community": {
       "repo": "anthropics/claude-plugins-community",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder"],
+      "excludeRoles": ["work", "work-coder", "claude-code-remote"],
     },
     "devfast": {
       "repo": "devdotfast/whiteboard",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder"],
+      "excludeRoles": ["work", "work-coder", "claude-code-remote"],
     },
     // skift (steading-ai/skift): the backlog's own plugin, with the skift
     // and epic skills, the MCP server and session hooks (ADR 0072). The
@@ -114,6 +114,8 @@
   // the roles that disable them. Applied by claude/configure-marketplaces.sh
   // via `claude plugin disable`; roles not listed are left alone.
   "disabledPlugins": {
+    // No Herdr app in a cloud session, so its skill would only mislead.
+    "herdr@pickled-claude-plugins": ["claude-code-remote"],
     "github-actions@pickled-claude-plugins": ["work", "work-coder"],
     // Retired; still-installed copies' SessionStart hook would fight pstack's.
     "pickle-mode@pickled-claude-plugins": [

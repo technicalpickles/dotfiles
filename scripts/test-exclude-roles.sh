@@ -5,6 +5,8 @@
 # failed at session start. The key also has to be an array of known roles, so a typo can't
 # silently exclude nothing.
 #
+# claude/stacks/*.jsonc may carry the key too. There it is optional, but still has to be valid.
+#
 # Usage: scripts/test-exclude-roles.sh [manifest.jsonc...]  (default: the two real manifests)
 set -euo pipefail
 
@@ -28,6 +30,13 @@ for file in "$@"; do
     while IFS= read -r line; do
       echo "FAIL: $file: $line" >&2
     done <<< "$problems"
+    fail=1
+  fi
+done
+
+for file in claude/stacks/*.jsonc; do
+  if ! read_json "$file" | jq -e --argjson roles "$roles" '(.excludeRoles // []) | type == "array" and (. - $roles == [])' > /dev/null; then
+    echo "FAIL: $file: \"excludeRoles\" must be an array of known roles" >&2
     fail=1
   fi
 done

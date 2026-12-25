@@ -1,4 +1,5 @@
 {
+  "excludeRoles": ["claude-code-remote"],
   // Taskwarrior is read-only for agents since the move to skift (ADR 0072).
   // Writes are denied by bin/claude-taskwarrior-freeze-hook (home role);
   // reads stay allowed so old UUID citations can be looked up. Removed in

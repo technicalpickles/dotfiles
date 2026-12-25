@@ -5,6 +5,22 @@ set -e
 # shellcheck source=./functions.sh
 source functions.sh
 
+# In a cloud session ~/.gitconfig stays the image's own file, with our settings
+# added. The platform refuses to read it through a symlink and logs "Failed to
+# apply git identity" on every start (#213). Signing goes off because the
+# platform's key only verifies for noreply@anthropic.com. See ADR 0080.
+if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
+  echo "🔨 adding our settings to the cloud image's ~/.gitconfig"
+  fragments="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/home/.gitconfig.d"
+  if [ -L ~/.gitconfig ]; then rm ~/.gitconfig; fi
+  git config --global user.name "$(git config --file "$fragments/common" user.name)"
+  git config --global user.email "$(git config --file "$fragments/home-identity" user.email)"
+  git config --global commit.gpgsign false
+  git config --global --replace-all include.path "$fragments/common" '/common$'
+  git config --global --replace-all include.path "$fragments/claude-agent-common" '/claude-agent-common$'
+  exit 0
+fi
+
 echo "🔨 rebuilding ~/.gitconfig.local"
 rm -f ~/.gitconfig.local
 rm -f ~/.gitconfig.d/1password
@@ -50,11 +66,10 @@ fi
 
 signing=false
 case "$DOTPICKLES_ROLE" in
-  home | container | claude-code-remote | coi-host)
-    # home is the personal-machine identity. container, claude-code-remote, and
-    # coi-host reuse it as a basic identity; the 1Password signing block below is
-    # macOS-only so it's a no-op on Linux containers / the cloud runner (where
-    # commits go through the GitHub integration anyway) / the COI incus host VM.
+  home | container | coi-host)
+    # home is the personal-machine identity. container and coi-host reuse it as a
+    # basic identity; the 1Password signing block below is macOS-only so it's a
+    # no-op on Linux containers / the COI incus host VM.
     echo "  → using home identity for git"
     git config --file ~/.gitconfig.local --add include.path ~/.gitconfig.d/home-identity
 

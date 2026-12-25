@@ -32,6 +32,8 @@ Configuration files live in the repo under `home/` and `config/`, then [symlinks
 - `config/*` → `$HOME/.config/*` (modern XDG config directories)
 - `LaunchAgents/*.plist` → `$HOME/Library/LaunchAgents/*` (macOS only)
 
+On `claude-code-remote` only the few files a cloud session uses are linked ([ADR 0080](adr/0080-link-only-what-a-cloud-session-uses.md)).
+
 The `link_directory_contents()` function in [functions.sh:58-76](../functions.sh#L58-L76) handles the symlinking with safety checks.
 
 ## Dynamic Git Configuration

@@ -1,0 +1,20 @@
+---
+# dotfiles-lk80
+title: Install only what a cloud session uses
+status: in-progress
+type: task
+priority: normal
+created_at: 2026-12-25T12:00:00Z
+updated_at: 2026-12-25T12:00:00Z
+---
+
+The `claude-code-remote` install linked all of `home/` and `config/`, most of it for tools a cloud session doesn't have. The `~/.gitconfig` link also caused the error in #213. See ADR 0080.
+
+## Checklist
+
+- [x] Link only `config/mise` and `~/.gitignore`
+- [x] Keep `~/.gitconfig` a real file, with our settings added
+- [x] Skip SSH, taskwarrior and the vim submodule
+- [x] Leave out permission stacks, marketplaces and the herdr plugin that can't be used there
+- [x] Test in CI, `scripts/test-cloud-install.sh`
+- [ ] Verify in a fresh cloud session, and in one that reuses its build

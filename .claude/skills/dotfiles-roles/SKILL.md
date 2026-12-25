@@ -32,7 +32,7 @@ Per-role overrides live in `claude/roles/<role>.jsonc`, merged over `base.jsonc`
 
 ## An install step
 
-`install.sh` gates on `$DOTPICKLES_ROLE`. The terminal-UI scripts are skipped on `claude-code-remote`. `skills.sh` copies the lock there and links it elsewhere.
+`install.sh` gates on `$DOTPICKLES_ROLE`. The terminal-UI, SSH and taskwarrior scripts are skipped on `claude-code-remote`, and only the files in `cloud_links` (`functions.sh`) are linked there ([ADR 0080](../../../doc/adr/0080-link-only-what-a-cloud-session-uses.md)). `skills.sh` copies the lock there and links it elsewhere.
 
 ## Try it
 

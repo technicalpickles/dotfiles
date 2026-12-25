@@ -358,6 +358,10 @@ generate_settings() {
     stack_name=$(basename "$stack_file" .jsonc)
     local stack_json
     stack_json=$(read_json "$stack_file")
+    if echo "$stack_json" | jq -e --arg role "$ROLE" '(.excludeRoles // []) | index($role)' > /dev/null; then
+      echo "  - Skipped $stack_name stack (excluded for $ROLE)"
+      continue
+    fi
 
     # Merge sandbox scalars from stack (stack overrides base/role; deep-merged
     # so e.g. a stack's network.allowMachLookup doesn't clobber base's
