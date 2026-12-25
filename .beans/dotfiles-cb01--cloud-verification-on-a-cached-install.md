@@ -12,7 +12,7 @@ Four rounds lost to this: round 3 of the first validation, two on Steading (ADR 
 
 ## Checklist
 
-- [x] Hook that denies a verification launch with no cache-bust since the last one
+- [x] Hook that denies a verification launch with no cache-bust since the last one (it keeps its own marker: the transcript is written too late to read)
 - [x] `check-fresh.sh` reads the platform's log, because mise installing a tool on first use fooled install times
 - [x] Check 0 uses it and stops the run
 - [ ] Verify in a fresh cloud session
