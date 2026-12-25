@@ -16,6 +16,8 @@ Control: a session on the Default environment (no setup script, plain `~/.gitcon
 
 Decision: no config change. The platform's identity is `Claude <noreply@anthropic.com>`, and ours is already in place. Making `~/.gitconfig` a real file would only quiet the log, and would let the platform edit our git config. The `verify-claude-code-remote` skill now says the line is expected, and check 12 covers the identity.
 
+Side effect of the same symlink, separate from the error: it replaces the image's `~/.gitconfig`, which turns on commit signing, so cloud commits are unsigned. Main doesn't require signatures.
+
 ## Checklist
 
 - [x] Compare with a session that has no dotfiles setup

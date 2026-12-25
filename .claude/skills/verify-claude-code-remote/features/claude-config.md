@@ -25,7 +25,8 @@ Preconditions: fresh child session.
 
 ## Gotchas
 
-- Every start and resume logs "Failed to apply git identity" in `/tmp/env-manager.log`. The reason is only in `/tmp/environment-manager.out`: `read global git config: openat: path escapes from parent`. The platform refuses to follow our `~/.gitconfig` symlink out of the home directory. It's harmless, and we keep the symlink: the identity it would apply is Claude's, and ours is already set (#213).
+- Every start and resume logs "Failed to apply git identity" in `/tmp/env-manager.log`. The reason is only in `/tmp/environment-manager.out`: `read global git config: openat: path escapes from parent`. The platform refuses to follow our `~/.gitconfig` symlink out of the home directory. The error itself is harmless while check 12 passes: the identity it would apply is Claude's, and ours is already set (#213). If check 12 fails, it isn't: commits would go out with the wrong author or none.
+- Commits from these sessions are unsigned. That's our symlink, not the error above: it replaces the image's `~/.gitconfig`, which turns on SSH signing through `/tmp/code-sign`. That signer still works here, but the key is the platform's, so GitHub probably won't mark those commits verified under our email (not tested).
 - `qmd`, `codebase-memory-mcp` and the skift plugin each failed to connect in round 1 (ECONNREFUSED, ENOENT). They are excluded with `excludeRoles: ["claude-code-remote"]` in `claude/mcp-servers.jsonc` and `claude/marketplaces.jsonc`. A new server added without it comes back as a failure here.
 - The parent session you drive from can still list failing servers in its own ambient notices. Only the child's `claude mcp list` counts.
 - A role file's `null` key (`statusLine`) is dropped after the merge by `claudeconfig.sh`; if `statusLine` shows up, that jq step broke.
