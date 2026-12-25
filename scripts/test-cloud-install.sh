@@ -58,7 +58,11 @@ expect "config links" "$(links_in "$HOME/.config")" "mise "
 }
 expect "user.name" "$(git config --global --includes user.name)" "$(git config --file home/.gitconfig.d/common user.name)"
 expect "user.email" "$(git config --global --includes user.email)" "$(git config --file home/.gitconfig.d/home-identity user.email)"
-expect "commit.gpgsign" "$(git config --global --includes commit.gpgsign)" false
+expect "commit.gpgsign" "$(git config --global --includes commit.gpgsign)" true
+# GitHub verifies the platform's signature only for this committer.
+ident() { env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL git -C "$HOME" var "$1" | sed 's/ [0-9]* [-+0-9]*$//'; }
+expect "the committer" "$(ident GIT_COMMITTER_IDENT)" "Claude <noreply@anthropic.com>"
+expect "the author" "$(ident GIT_AUTHOR_IDENT)" "$(git config --file home/.gitconfig.d/common user.name) <$(git config --file home/.gitconfig.d/home-identity user.email)>"
 expect "core.fsmonitor" "$(git config --global --includes core.fsmonitor)" false
 expect "push.default" "$(git config --global --includes push.default)" current
 expect "the image's http.proxyAuthMethod" "$(git config --global http.proxyAuthMethod)" basic

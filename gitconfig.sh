@@ -9,13 +9,15 @@ source functions.sh
 # added. The platform refuses to read it through a symlink and logs "Failed to
 # apply git identity" on every start (#213). When it can read the file, it sets
 # user.name and user.email to Claude's after this runs, so ours come from
-# includes, which git reads later. Signing goes off because the platform's key
-# only verifies when the committer is noreply@anthropic.com. See ADR 0080.
+# includes, which git reads later. The image signs commits with the platform's
+# key, which GitHub only verifies when the committer is noreply@anthropic.com,
+# so Claude is the committer and we stay the author. See ADR 0080.
 if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
   echo "🔨 adding our settings to the cloud image's ~/.gitconfig"
   fragments="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/home/.gitconfig.d"
   if [ -L ~/.gitconfig ]; then rm ~/.gitconfig; fi
-  git config --global commit.gpgsign false
+  git config --global committer.name Claude
+  git config --global committer.email noreply@anthropic.com
   for fragment in common claude-agent-common home-identity; do
     git config --global --replace-all include.path "$fragments/$fragment" "/$fragment\$"
   done
