@@ -1,7 +1,7 @@
 ---
 # dotfiles-m212
 title: Cloud agents don't get the tools mise installs
-status: in-progress
+status: completed
 type: bug
 priority: normal
 created_at: 2026-12-25T05:32:57Z
@@ -20,4 +20,4 @@ Fix: a `SessionStart` hook in `claude/roles/claude-code-remote.jsonc` writes the
 - [x] Set the PATH in the cloud role only
 - [x] Regression test, `scripts/test-cloud-agent-path.sh`
 - [x] Check 11 in `verify-claude-code-remote`
-- [ ] Verify in a fresh cloud session
+- [x] Verify in a fresh cloud session (7b96947: checks 0 to 12 pass, 43 of 43 tools)
