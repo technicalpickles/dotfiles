@@ -8,6 +8,6 @@ You are validating a fresh claude-code-remote cloud microVM for a dotfiles repo 
 5. Tools installed. `mise --cd ~ ls --missing` prints nothing. go, node, python, uv and `npm:renovate` are present. fzf, starship, pitchfork, cship, op, ccstatusline, buildkite, bktide, markdownlint-cli2 and codebase-memory-mcp are absent.
 6. Skills. `~/.agents/.skill-lock.json` has 42 entries; each is in `~/.agents/skills`; `create-task`, `harbor-exec`, `rewardkit` are present; `create-adapter`, `publish`, `upload-parity-experiments` are not.
 7. Claude config. `~/.claude/CLAUDE.md` and `~/.claude/pstack-models.md` are symlinks into the checkout; `~/.claude/rules` has the repo's rule files.
-8. Plugins and MCP. `pstack@pstack-claude` is enabled; no skift marketplace or plugin; `claude mcp list` shows no servers (no qmd, no codebase-memory-mcp, nothing failing).
+8. Plugins and MCP. `pstack@pstack-claude` and `picklestack`, `wait-for-it`, `git`, `herdr` (all `@pickled-claude-plugins`) are enabled; `PICKLED_GIT_PRIMARY_GUARD` is `off` in the `env` of `~/.claude/settings.json`; no skift marketplace or plugin; `claude mcp list` shows no servers (no qmd, no codebase-memory-mcp, nothing failing).
 9. Setup duration. From `/tmp/env-manager.log`, how long the init script ran.
 10. Typecheck. `npm run typecheck` exits 0 (it runs `npm ci` first); `node_modules/.bin/tsc -v` is 5.9.x; `bin/prettier --check claude/mcp-servers.jsonc` exits 0; `git status --short` is still empty afterwards.

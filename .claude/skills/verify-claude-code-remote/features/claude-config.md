@@ -6,7 +6,7 @@
 
 - `config-role` role settings applied (sandbox off, `statusLine` removed).
 - `config-links` `CLAUDE.md`, `pstack-models.md` and `rules/` come from the checkout.
-- `config-plugins` `pstack@pstack-claude` enabled, no skift marketplace.
+- `config-plugins` every `installPlugins` entry except skift enabled, no skift marketplace. The git plugin's primary-checkout guard is off, or it would deny every commit.
 - `config-mcp` `claude mcp list` is empty.
 
 ## How to get to it (user POV)
