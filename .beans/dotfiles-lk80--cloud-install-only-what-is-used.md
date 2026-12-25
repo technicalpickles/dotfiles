@@ -14,6 +14,7 @@ The `claude-code-remote` install linked all of `home/` and `config/`, most of it
 
 - [x] Link only `config/mise` and `~/.gitignore`
 - [x] Keep `~/.gitconfig` a real file, with our settings added
+- [x] Set our identity through an include, because the platform rewrites the name and email after setup
 - [x] Skip SSH, taskwarrior and the vim submodule
 - [x] Leave out permission stacks, marketplaces and the herdr plugin that can't be used there
 - [x] Test in CI, `scripts/test-cloud-install.sh`

@@ -2,7 +2,7 @@ You are validating a fresh claude-code-remote cloud microVM for a dotfiles repo 
 
 0. Fresh run. Do this before anything else: `claude/skills/verify-cloud-environment/scripts/check-fresh.sh`. If it doesn't print PASS, stop. Report its line and nothing else, because every other check would describe an old install.
 1. mise. `mise --version` is 2026.12.x.
-2. Role and config. `~/.pickles` points at the checkout; `~/.claude/settings.json` has `sandbox.enabled` false and no `statusLine` key.
+2. Role and config. `~/.pickles` points at the checkout; `~/.claude/settings.json` has `sandbox.enabled` false, `env.SHELL` `/bin/bash` and no `statusLine` key.
 3. Clean tree. `git status --short` prints nothing, and `~/.agents/.skill-lock.json` is a regular file (`test -L` fails), not a symlink.
 4. Tool set. `config/mise/conf.d/` holds only `dotfiles.toml` and `path.toml` (no `onepassword`, `cship`, `terminal`, `dev-cli`, `codebase-memory`, `skift`).
 5. Tools installed. `mise --cd ~ ls --missing` prints nothing. go, node, python, uv and `npm:renovate` are present. fzf, starship, pitchfork, cship, op, ccstatusline, buildkite, bktide, markdownlint-cli2 and codebase-memory-mcp are absent.
@@ -12,5 +12,5 @@ You are validating a fresh claude-code-remote cloud microVM for a dotfiles repo 
 9. Setup duration. From `/tmp/env-manager.log`, how long the init script ran.
 10. Typecheck. `npm run typecheck` exits 0 (it runs `npm ci` first); `jq -r .version node_modules/typescript/package.json` is 5.9.x; `bin/prettier --check claude/mcp-servers.jsonc` exits 0; `git status --short` is still empty afterwards.
 11. Agent PATH. Run `.claude/skills/verify-claude-code-remote/scripts/check-agent-path.sh` as its own Bash tool command, exactly as written (no `bash -i`, `mise exec` or `source` in front, which would hide the bug). PASS only if it prints PASS. Then, from `~`, `go version`, `node -v` and `uv --version` match `mise --cd ~ ls --current`.
-12. Git identity. `test -L ~/.gitconfig` fails (it is a real file); `git config user.email` prints an address that isn't `noreply@anthropic.com`; `git config commit.gpgsign` is `false`. `grep 'git identity' /tmp/env-manager.log` shows "Applied git identity" and no "Failed to apply git identity"; quote the line. `git push --dry-run origin HEAD` succeeds.
+12. Git identity. `test -L ~/.gitconfig` fails (it is a real file); `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` both show Josh Nichols and an address that isn't `noreply@anthropic.com`; `git config commit.gpgsign` is `false`. `grep 'git identity' /tmp/env-manager.log` shows "Applied git identity" and no "Failed to apply git identity"; quote the line. `git push --dry-run origin HEAD` succeeds.
 13. Links. `ls -lA ~ ~/.config` shows only these symlinks into the checkout: `~/.pickles`, `~/.gitignore`, `~/.config/mise`. List any other.

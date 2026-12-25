@@ -46,6 +46,10 @@ for _ in 1 2; do
   }
 done
 
+# The platform does this after setup, and again on every start.
+git config --global user.name Claude
+git config --global user.email noreply@anthropic.com
+
 expect "home links" "$(links_in "$HOME")" ".gitignore "
 expect "config links" "$(links_in "$HOME/.config")" "mise "
 [ -L "$HOME/.gitconfig" ] && {
@@ -58,7 +62,7 @@ expect "commit.gpgsign" "$(git config --global --includes commit.gpgsign)" false
 expect "core.fsmonitor" "$(git config --global --includes core.fsmonitor)" false
 expect "push.default" "$(git config --global --includes push.default)" current
 expect "the image's http.proxyAuthMethod" "$(git config --global http.proxyAuthMethod)" basic
-expect "include count" "$(git config --global --get-all include.path | wc -l | tr -d ' ')" 2
+expect "include count" "$(git config --global --get-all include.path | wc -l | tr -d ' ')" 3
 
 # Every other role still gets the full set.
 HOME="$HOME/other"

@@ -7,17 +7,18 @@ source functions.sh
 
 # In a cloud session ~/.gitconfig stays the image's own file, with our settings
 # added. The platform refuses to read it through a symlink and logs "Failed to
-# apply git identity" on every start (#213). Signing goes off because the
-# platform's key only verifies for noreply@anthropic.com. See ADR 0080.
+# apply git identity" on every start (#213). When it can read the file, it sets
+# user.name and user.email to Claude's after this runs, so ours come from
+# includes, which git reads later. Signing goes off because the platform's key
+# only verifies for noreply@anthropic.com. See ADR 0080.
 if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
   echo "🔨 adding our settings to the cloud image's ~/.gitconfig"
   fragments="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/home/.gitconfig.d"
   if [ -L ~/.gitconfig ]; then rm ~/.gitconfig; fi
-  git config --global user.name "$(git config --file "$fragments/common" user.name)"
-  git config --global user.email "$(git config --file "$fragments/home-identity" user.email)"
   git config --global commit.gpgsign false
-  git config --global --replace-all include.path "$fragments/common" '/common$'
-  git config --global --replace-all include.path "$fragments/claude-agent-common" '/claude-agent-common$'
+  for fragment in common claude-agent-common home-identity; do
+    git config --global --replace-all include.path "$fragments/$fragment" "/$fragment\$"
+  done
   exit 0
 fi
 
