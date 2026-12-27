@@ -13,5 +13,13 @@
     "prettier-plugin-sh": "^0.14.0",
     "prettier-plugin-toml": "^2.0.1",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "external-editor": {
+      "tmp": "^0.2.7"
+    },
+    "gray-matter": {
+      "toml": "^5.0.1"
+    }
   }
 }
