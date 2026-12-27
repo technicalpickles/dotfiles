@@ -68,4 +68,4 @@ Write `allowWrite` paths in `claude/roles/*.jsonc` with their natural spelling (
 
 On a sandboxed role, writes there EPERM from Bash-side tools, even though the Edit and Write tools handle it fine. `bin/prettier --write` fails, which also means the lefthook pre-commit hook fails on any staged rules file needing reformatting.
 
-**How to apply:** re-run that one command with the sandbox off. Tracked as `dotfiles-3vm4`.
+**How to apply:** re-run that one command with the sandbox off.
