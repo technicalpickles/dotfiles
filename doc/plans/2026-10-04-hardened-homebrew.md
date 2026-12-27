@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash (macOS `/bin/bash` 3.2 compatible), zsh, fish, launchd plists, mise, jq, prettier (`prettier-plugin-sh`).
 
-**Spec:** bean `dotfiles-4tco` (`.beans/dotfiles-4tco--make-dotfiles-this-mac-compatible-with-hardened-ho.md` in the main checkout). Upstream behavior lives in `~/github.com/automic-vault/automic-vault`: `src/isotopes/hardeners/homebrew.md`, `src/isotopes/hardeners/homebrew.rs`, `src/brew_stub/main.rs`.
+**Spec:** [the cutover issue](https://github.com/technicalpickles/dotfiles/issues/230), moved from bean `dotfiles-4tco` (in this branch's history). Upstream behavior lives in `~/github.com/automic-vault/automic-vault`: `src/isotopes/hardeners/homebrew.md`, `src/isotopes/hardeners/homebrew.rs`, `src/brew_stub/main.rs`.
 
 ## Global Constraints
 
@@ -1447,14 +1447,6 @@ Expected: `brew` is `/usr/local/bin/brew`, and the zsh, fish, and bash login che
 Run: `./install.sh`
 Expected: `🍻 installing Brewfile packages` with `all formula entries installed` / `all cask entries installed` (or one approval prompt if something was missing), `📦 checking Appfile apps` with `all apps installed`, no `brew bundle` errors.
 
-- [ ] **Step 9: Close out the bean**
+- [ ] **Step 9: Close out the issue**
 
-Check off every item in `.beans/dotfiles-4tco--make-dotfiles-this-mac-compatible-with-hardened-ho.md`, then:
-
-```bash
-beans update dotfiles-4tco --status completed
-git add .beans/dotfiles-4tco--*.md
-git commit -m "beans: complete hardened Homebrew migration
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-```
+Check off every item in [the cutover issue](https://github.com/technicalpickles/dotfiles/issues/230), then close it.
