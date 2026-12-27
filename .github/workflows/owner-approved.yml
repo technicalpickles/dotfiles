@@ -1,0 +1,23 @@
+name: owner-approved
+
+# Posts the `owner-approved` commit status the default branch requires. The script is shared, in
+# brinestead: see "Moving to `owner-approved`" in
+# https://github.com/technicalpickles/brinestead/blob/main/docs/runbooks/mill-runner.md
+#
+# workflow_run always uses the copy of this file on the default branch. The commit pins the script too:
+# before you move it, check that the new one is on brinestead's main.
+
+on:
+  workflow_run:
+    workflows: [owner-approved trigger]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  # Never name this job `owner-approved`: its check run would count towards the required status.
+  lock:
+    uses: technicalpickles/brinestead/.github/workflows/owner-approved-shared.yml@af2b9c3d575b0077da257909571d35c1f2b393be
