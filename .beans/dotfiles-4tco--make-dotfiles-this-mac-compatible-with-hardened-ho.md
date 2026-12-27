@@ -61,6 +61,7 @@ Removing via `brew uninstall --cask` deletes the .app; instead, to keep apps in 
 - [ ] ADR for "apps are not Homebrew-managed under hardened brew"
 - [ ] `av harden brew`, then `install.sh` end to end
 - [ ] Work machine: check whether Wispr Flow has another install path (IT-managed?) and fix `Caskfile.work` accordingly
+- [ ] Work machine: decide whether to harden it at all (TBD as of 2026-10-06; company-managed). Either way, after merging: `brew uninstall --cask granola` (no longer used), and `which -a beans` to catch a brew/mise duplicate
 
 ## Plan
 

@@ -26,6 +26,10 @@ cleanshot AFJU4P8ZV4, dash JP58VMK957, finicky C3XWNKDP3M, hammerspoon VQCYSNZB8
 - Doctor: missing -> install hint; signer != pin -> flag (catches a swapped .app); optional "behind cask version" check (covers finicky, replaces MacUpdater).
 - Maybe a user-run `app-install <token>`: download, check sha256 when present, verify Team ID pin, copy to /Applications; pkg casks hand off to Installer. Never called from install.sh.
 
+## Decided
+
+- 2026-10-06: no app casks on any Mac, hardened or not (matches ADR 0058). A mode-aware installer (`brew install --cask` from the Caskfile when unhardened) was considered and rejected; the installer stays user-run only.
+
 ## Checklist
 
 - [x] Pick a new name for the manifest: `Caskfile` (done in #46)
