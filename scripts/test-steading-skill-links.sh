@@ -14,6 +14,7 @@ bad() {
 }
 
 export HOME="$tmp/home"
+# shellcheck disable=SC2034 # ROLE is read by the function eval'd below
 ROLE=home
 # The function alone: running all of claudeconfig.sh needs claude, jq and the network.
 eval "$(sed -n '/^link_steading_skills() {/,/^}/p' "$root/claudeconfig.sh")"
