@@ -139,6 +139,11 @@ link_steading_skills() {
       echo "  - $name skill not found at $source, skipping"
     elif [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
       echo "  ✓ $name skill already linked"
+    elif [ -L "$target" ] && { [ ! -e "$target" ] || [[ "$(readlink "$target")" == */skills/"$name" ]]; }; then
+      # Ours from before the source moved (or dangling): a link to a skill of the same name.
+      # The old path can still resolve, so "dangling" alone would miss a rename.
+      echo "  ✓ $name skill repointed from $(readlink "$target")"
+      ln -sfn "$source" "$target"
     elif [ -e "$target" ] || [ -L "$target" ]; then
       echo "  ⚠ $target points elsewhere, leaving alone"
     else
