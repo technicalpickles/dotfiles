@@ -27,8 +27,7 @@ Hooks via `lefthook`: pre-commit runs Prettier on staged files, TypeScript on `.
 This repo uses ADRs to document why architectural choices were made. Before making significant changes, check [doc/adr/](doc/adr/) for existing decisions.
 
 ```bash
-bin/adr new "title" # create new ADR
-bin/adr list        # list all ADRs
+bin/adr new "title" # create new ADR (list and update are refused; use ls doc/adr)
 ```
 
 When making significant architectural changes, create a new ADR.
