@@ -139,6 +139,36 @@ backup_path() {
   echo "$backup"
 }
 
+# True when a path runs through a git worktree: Claude Code's (.claude/worktrees/)
+# or a wt-managed one (.git/wt/). Links into one dangle once it is removed.
+in_worktree_path() {
+  case "$1" in
+    */.claude/worktrees/* | */.git/wt/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Wrong symlinks link() skipped, reprinted by report_skipped_links so they
+# aren't lost in a long run. Each script is its own process, so each reports its own.
+SKIPPED_LINKS=()
+
+report_skipped_links() {
+  [ "${#SKIPPED_LINKS[@]}" -gt 0 ] || return 0
+  echo
+  echo "⚠️  ${#SKIPPED_LINKS[@]} wrong symlink(s) were skipped:"
+  local skipped
+  for skipped in "${SKIPPED_LINKS[@]}"; do
+    echo "   $skipped"
+  done
+  SKIPPED_LINKS=()
+}
+
+record_skipped_link() {
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
 link() {
   local linkable="$1"
   local target="$2"
@@ -149,11 +179,16 @@ link() {
     # Target is a symlink
     if [ "$(readlink "$target")" = "$source" ]; then
       echo "🔗 $display_target -> already linked"
+    elif in_worktree_path "$(readlink "$target")" && ! in_worktree_path "$source"; then
+      # Points into a worktree that will go away, even if it exists now.
+      echo "🔗 $display_target -> was linked into a worktree ($(readlink "$target")), linking from $linkable"
+      ln -sfn "$source" "$target"
     elif confirm "🔗 $display_target -> linked to $(readlink "$target"). Repoint to ${linkable}? [y/N]"; then
       echo "🔗 $display_target -> linking from $linkable"
       ln -sfn "$source" "$target"
     else
       echo "🔗 $display_target -> skipped (wrong symlink)"
+      record_skipped_link "$display_target -> $(readlink "$target") (wanted $linkable)"
     fi
   elif [ -e "$target" ]; then
     # Target exists as real file or directory
