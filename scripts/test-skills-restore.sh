@@ -40,3 +40,50 @@ while read -r source n; do
   }
 done < <(jq -r '[.skills | to_entries[] | select(.value.sourceType == "github")] | group_by(.value.source)[] | "\(.[0].value.source) \(length)"' agents/.skill-lock.json)
 echo "ok: $got sources restored, each with only its locked skills"
+
+# A source that fails must not stop the rest, in either loop: every source is still tried, the
+# failures are named, and the exit is non-zero. Runs a copy of skills.sh against a fixture lock,
+# since the real lock has no git sources.
+repo="$tmp/repo"
+mkdir -p "$repo/agents" "$tmp/fail-home"
+cp skills.sh functions.sh "$repo/"
+cat > "$repo/agents/.skill-lock.json" << 'JSON'
+{"skills": {
+  "one": {"source": "a/one", "sourceType": "github"},
+  "two": {"source": "b/two", "sourceType": "github"},
+  "three": {"sourceType": "git", "sourceUrl": "https://git.example/c/three.git"},
+  "four": {"sourceType": "git", "sourceUrl": "https://git.example/d/four.git"}
+}}
+JSON
+printf 'add a/one \nadd https://git.example/c/three.git \n' > "$tmp/fail-list"
+printf '#!/bin/sh\ncat > /dev/null\necho "$@" >> "%s/fail-calls"\necho "$*" | grep -qF -f "%s/fail-list" && exit 1\nexit 0\n' "$tmp" "$tmp" > "$tmp/bin/npx"
+
+status=0
+(cd "$repo" && HOME="$tmp/fail-home" PATH="$tmp/bin:$PATH" DOTPICKLES_ROLE=claude-code-remote ./skills.sh) > "$tmp/fail-out" 2>&1 || status=$?
+
+[ "$status" != 0 ] || {
+  cat "$tmp/fail-out"
+  echo "FAIL: skills.sh exited 0 with failing sources"
+  exit 1
+}
+for src in a/one b/two https://git.example/c/three.git https://git.example/d/four.git; do
+  grep -qF "add $src " "$tmp/fail-calls" || {
+    cat "$tmp/fail-out"
+    echo "FAIL: $src never tried after an earlier failure"
+    exit 1
+  }
+done
+for src in a/one https://git.example/c/three.git; do
+  grep -qF "    $src" "$tmp/fail-out" || {
+    cat "$tmp/fail-out"
+    echo "FAIL: failed source $src not named"
+    exit 1
+  }
+done
+for src in b/two https://git.example/d/four.git; do
+  ! grep -qF "    $src" "$tmp/fail-out" || {
+    echo "FAIL: $src named as failed but it installed"
+    exit 1
+  }
+done
+echo "ok: failing sources named, the rest still tried, exit $status"
