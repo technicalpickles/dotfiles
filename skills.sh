@@ -26,16 +26,23 @@ fi
 
 LOCK_FILE="$HOME/.agents/.skill-lock.json"
 
+# A source that fails to install must not stop the rest, so each add is guarded and its source
+# recorded here. The loops read a here-string, not a pipe, so they run in this shell and the list
+# survives them.
+failed=()
+
 # Restore GitHub-sourced skills (simple: one skill per source)
 # One add per source, naming the locked skills with -s: `add <source> -y` alone installs the whole
 # repo. </dev/null because npx reads stdin, so without it the first add eats the rest of this pipe
 # and later sources never install.
-jq -r '
+github_groups=$(jq -r '
   [.skills | to_entries[] | select(.value.sourceType == "github")]
   | group_by(.value.source)[]
   | { source: .[0].value.source, skills: [.[].key] }
   | @json
-' "$LOCK_FILE" | while read -r group; do
+' "$LOCK_FILE")
+while read -r group; do
+  [ -n "$group" ] || continue # a here-string of nothing is still one empty line
   source=$(echo "$group" | jq -r '.source')
   mapfile -t skill_names < <(echo "$group" | jq -r '.skills[]')
 
@@ -46,17 +53,19 @@ jq -r '
 
   echo "  📦 installing ${#skill_names[@]} skills from $source (github)"
   # shellcheck disable=SC2086
-  npx -y skills add "$source" $skill_flags -g -y < /dev/null
-done
+  npx -y skills add "$source" $skill_flags -g -y < /dev/null || failed+=("$source")
+done <<< "$github_groups"
 
 # Restore git-sourced skills (grouped by sourceUrl, with -s flags per skill)
 # Skip LFS smudge since remote repos may have LFS objects we don't need
-jq -r '
+git_groups=$(jq -r '
   [.skills | to_entries[] | select(.value.sourceType == "git")]
   | group_by(.value.sourceUrl)[]
   | { url: .[0].value.sourceUrl, skills: [.[].key] }
   | @json
-' "$LOCK_FILE" | while read -r group; do
+' "$LOCK_FILE")
+while read -r group; do
+  [ -n "$group" ] || continue # a here-string of nothing is still one empty line
   url=$(echo "$group" | jq -r '.url')
   mapfile -t skill_names < <(echo "$group" | jq -r '.skills[]')
 
@@ -67,7 +76,13 @@ jq -r '
 
   echo "  📦 installing ${skill_names[*]} from $url"
   # shellcheck disable=SC2086
-  GIT_LFS_SKIP_SMUDGE=1 npx -y skills add "$url" $skill_flags -g -y < /dev/null
-done
+  GIT_LFS_SKIP_SMUDGE=1 npx -y skills add "$url" $skill_flags -g -y < /dev/null || failed+=("$url")
+done <<< "$git_groups"
 
 echo
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "  ⚠ ${#failed[@]} skill sources failed to install:"
+  printf '    %s\n' "${failed[@]}"
+  exit 1
+fi
