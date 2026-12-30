@@ -1,0 +1,8 @@
+# Home-role-only. Antigravity CLI (`agy`), Google's terminal coding agent.
+[tools]
+"aqua:google-antigravity/antigravity-cli" = "1.6.2"
+
+[env]
+# agy updates itself by default, which would skip the pin and the release-age
+# hold. Renovate bumps the version above instead.
+AGY_CLI_DISABLE_AUTO_UPDATE = "true"
