@@ -127,6 +127,7 @@ link_steading_skills() {
   for source in \
     "$HOME/github.com/technicalpickles/brinestead/.claude/skills/almanac-lead" \
     "$HOME/github.com/technicalpickles/brinestead/.claude/skills/mill-lead" \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/review-batch" \
     "$HOME/github.com/steading-ai/mill/plugin/mill/skills/mill"; do
     name="$(basename "$source")"
     target="$HOME/.claude/skills/$name"
