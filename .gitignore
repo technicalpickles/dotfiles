@@ -183,6 +183,7 @@ config/mise/conf.d/cship.toml
 config/mise/conf.d/terminal.toml
 config/mise/conf.d/dev-cli.toml
 config/mise/conf.d/codebase-memory.toml
+config/mise/conf.d/antigravity.toml
 
 # fisher-managed functions
 config/fish/functions/br.fish
