@@ -44,5 +44,8 @@ check "personal key plus agent key" fail "identityfile $HOME/.ssh/id_ed25519" "i
 check "other key only" fail "identityfile $HOME/.ssh/id_ed25519"
 check "key path as a prefix" fail "identityfile $KEY_PATH.bak"
 check "no identities" fail
+check "none plus agent key" pass "identityfile none" "identityfile $KEY_PATH"
+check "none, agent key plus personal key" fail "identityfile none" "identityfile $KEY_PATH" "identityfile $HOME/.ssh/id_ed25519"
+check "none only" fail "identityfile none"
 
 exit "$fail"
