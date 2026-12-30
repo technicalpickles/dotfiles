@@ -52,9 +52,11 @@ check_fail() {
 
 # IdentityFile is additive, so ssh offers every entry in the list. The agent key
 # is only exclusive when it is the whole newline-separated list ($1), with ~/
-# expanded, and equal to the key path ($2).
+# expanded, and equal to the key path ($2). `none` names no key, so it doesn't count:
+# Automic Vault sets it for every host in ~/.ssh/config.
 sole_identity_is() {
-  local ids="${1//\~\//$HOME/}"
+  local ids
+  ids=$(grep -vx none <<< "${1//\~\//$HOME/}")
   [[ "$ids" == "$2" ]]
 }
 
