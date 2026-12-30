@@ -22,7 +22,7 @@ eval "$(sed -n '/^link_steading_skills() {/,/^}/p' "$root/claudeconfig.sh")"
 new="$HOME/github.com/technicalpickles/brinestead/.claude/skills"
 old="$HOME/github.com/technicalpickles/brined-almanac/.claude/skills"
 mill="$HOME/github.com/steading-ai/mill/plugin/mill/skills/mill"
-for d in "$new/almanac-lead" "$new/mill-lead" "$old/almanac-lead" "$mill"; do
+for d in "$new/almanac-lead" "$new/mill-lead" "$new/review-batch" "$old/almanac-lead" "$mill"; do
   mkdir -p "$d"
   touch "$d/SKILL.md"
 done
@@ -34,8 +34,8 @@ ln -s "$HOME/mine/mill-skill" "$HOME/.claude/skills/mill"                   # ha
 
 link_steading_skills > "$tmp/out" 2>&1
 
-for n in almanac-lead mill-lead; do
-  [ "$(readlink "$HOME/.claude/skills/$n")" = "$new/$n" ] || bad "$n not repointed: $(readlink "$HOME/.claude/skills/$n")"
+for n in almanac-lead mill-lead review-batch; do
+  [ "$(readlink "$HOME/.claude/skills/$n")" = "$new/$n" ] || bad "$n not linked to its source: $(readlink "$HOME/.claude/skills/$n")"
 done
 [ "$(readlink "$HOME/.claude/skills/mill")" = "$HOME/mine/mill-skill" ] || bad "hand-made mill link was changed"
 
