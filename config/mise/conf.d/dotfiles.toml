@@ -9,7 +9,7 @@ bun = "1.3.14"
 # cq (session transcript queries). Prebuilt release binaries, same as Coder gets,
 # instead of a local `cargo install` from the worktree. Own repo, so no 24h
 # minimum_release_age hold on new releases.
-"github:technicalpickles/cq" = { version = "0.11.0", minimum_release_age = "0s" }
+"github:technicalpickles/cq" = { version = "0.12.1", minimum_release_age = "0s" }
 # cenv (Claude Code environment isolation). Own repo, same no-hold rule as cq.
 # Was `latest` in the gitignored config.toml, where Renovate couldn't see it.
 # 0.4.1 is the first release with linux assets; 0.4.0 was darwin-only and broke
