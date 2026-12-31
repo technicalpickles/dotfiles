@@ -79,3 +79,4 @@
 - [78. run-repo-tools-from-the-lockfile](0078-run-repo-tools-from-the-lockfile.md)
 - [79. cloud-environment-verification-is-a-user-level-skill](0079-cloud-environment-verification-is-a-user-level-skill.md)
 - [80. link-only-what-a-cloud-session-uses](0080-link-only-what-a-cloud-session-uses.md)
+- [81. pick-the-role-from-a-file-then-the-local-hostname](0081-pick-the-role-from-a-file-then-the-local-hostname.md)
