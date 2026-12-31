@@ -204,6 +204,20 @@
           },
         ],
       },
+      // Commit signing stays on: denies -c commit.gpgsign=false,
+      // --no-gpg-sign and `git config` turning it off. No `if` filter: it
+      // can't be shown to match `cd x && git commit` or `git -C x commit`, so
+      // the hook exits early on any command without "gpg" instead. Tested by
+      // scripts/test-commit-signing-hook.sh.
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-commit-signing-hook",
+          },
+        ],
+      },
       // Brent quiet gate. Before `just deploy-openclaw` / `just
       // deploy-brineworks-server`, ask picklelab whether a Brent session was
       // active in the last 5 minutes (homelab/scripts/openclaw-quiet.sh in

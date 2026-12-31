@@ -123,6 +123,20 @@
           },
         ],
       },
+      // Commit signing stays on: denies -c commit.gpgsign=false,
+      // --no-gpg-sign and `git config` turning it off. No `if` filter: it
+      // can't be shown to match `cd x && git commit` or `git -C x commit`, so
+      // the hook exits early on any command without "gpg" instead. Tested by
+      // scripts/test-commit-signing-hook.sh.
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-commit-signing-hook",
+          },
+        ],
+      },
       // codebase-memory-mcp hooks: hand-wired because `install` writes machine-specific binary paths.
       {
         "matcher": "Grep|Glob|Bash",
