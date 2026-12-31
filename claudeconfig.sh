@@ -201,6 +201,20 @@ link_rules() {
   done
 }
 
+# Check every source file's sandbox block before anything is written, so a bad type or a
+# misspelled key stops the run with the file and key named. The private overlay is a role file too.
+validate_sandbox_config() {
+  local files=("$DIR"/claude/roles/*.jsonc "$DIR"/claude/stacks/*.jsonc)
+  local overlay="${XDG_CONFIG_HOME:-$HOME/.config}/dotpickles/roles/$ROLE.jsonc"
+  [ -f "$overlay" ] && files+=("$overlay")
+  if ! "$DIR/scripts/check-claude-sandbox.sh" "${files[@]}"; then
+    echo "Error: invalid sandbox config; no settings were written." >&2
+    exit 1
+  fi
+}
+
+validate_sandbox_config
+
 setup_claude_directory
 
 # Pre-create sandbox cache directories that tools can't create themselves.
