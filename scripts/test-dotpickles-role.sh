@@ -51,12 +51,16 @@ role_of() {
   esac
   local bin=bash
   case "$shell" in zsh | fish) bin="$shell" ;; esac
+  bin="$(command -v "$bin")"
+  # A Mac's own scutil is in /usr/sbin, so "linux" gets a PATH without it.
+  local path="$tmp/$platform:$PATH"
+  [ "$platform" = linux ] && path="$tmp/linux:/usr/bin:/bin"
   local args=(-c "$cmd")
   [ "$shell" = fish ] && args=(--no-config -c "$cmd")
   (
     cd "$root" || exit 1
     env -u DOTPICKLES_ROLE -u CODER -u CLAUDE_CODE_REMOTE -u DOCKER_BUILD \
-      HOME="$home" PATH="$tmp/$platform:$PATH" "$@" "$bin" "${args[@]}" 2> /dev/null | tail -n 1
+      HOME="$home" PATH="$path" "$@" "$bin" "${args[@]}" 2> /dev/null | tail -n 1
   )
 }
 
