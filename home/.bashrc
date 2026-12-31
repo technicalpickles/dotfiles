@@ -15,7 +15,7 @@ if [[ -z "$DOTPICKLES_ROLE" ]]; then
     export DOTPICKLES_ROLE=container
   elif [[ -n "$_dp_file_role" ]]; then
     export DOTPICKLES_ROLE="$_dp_file_role"
-  elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
+  elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; elif [[ -x "${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" ]]; then "${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
     export DOTPICKLES_ROLE=work
   else
     export DOTPICKLES_ROLE=home

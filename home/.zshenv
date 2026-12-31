@@ -14,7 +14,8 @@ fi
 # Precedence: claude-code-remote (cloud is also a container, so it must win) ->
 # work-coder (Coder workspace) -> container -> ~/.config/dotpickles-role ->
 # work (name) -> home. The name is scutil's LocalHostName where scutil exists
-# (macOS), never `hostname`: reverse DNS can give it a stale name.
+# (macOS; /usr/sbin/scutil even when /usr/sbin isn't on PATH), never `hostname`:
+# reverse DNS can give it a stale name.
 # See doc/adr/0035, 0040, 0058, 0081.
 _dp_file_role=""
 { read -r _dp_file_role < "$HOME/.config/dotpickles-role"; } 2> /dev/null || true
@@ -30,7 +31,7 @@ elif [[ -f /.dockerenv ]] || grep -q 'docker\|lxc\|containerd' /proc/1/cgroup 2>
   export DOTPICKLES_ROLE=container
 elif [[ -n "$_dp_file_role" ]]; then
   export DOTPICKLES_ROLE="$_dp_file_role"
-elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
+elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; elif [[ -x "${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" ]]; then "${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
   export DOTPICKLES_ROLE=work
 else
   export DOTPICKLES_ROLE=home
