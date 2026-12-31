@@ -1,3 +1,4 @@
+brew 'openclaw/tap/discrawl' # searchable local archive of Discord Desktop's cache, read by the discord Claude plugin
 brew 'orbstack'
 brew 'sleepwatcher'
 brew 'taskwarrior-tui'

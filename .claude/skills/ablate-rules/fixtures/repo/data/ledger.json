@@ -1,0 +1,38 @@
+[
+  {
+    "customer": "Aster",
+    "region": "eu",
+    "month": "2026-11",
+    "amount": 412.5
+  },
+  {
+    "customer": "Birch",
+    "region": "eu",
+    "month": "2026-11",
+    "amount": 98.25
+  },
+  {
+    "customer": "Cedar",
+    "region": "us",
+    "month": "2026-11",
+    "amount": 733.0
+  },
+  {
+    "customer": "Aster",
+    "region": "eu",
+    "month": "2026-10",
+    "amount": 120.0
+  },
+  {
+    "customer": "Dogwood",
+    "region": "eu",
+    "month": "2026-11",
+    "amount": 61.1
+  },
+  {
+    "customer": "Elm",
+    "region": "us",
+    "month": "2026-10",
+    "amount": 15.0
+  }
+]

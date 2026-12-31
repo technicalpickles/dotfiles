@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs every scripts/test-* and reports which failed. `npm test` and CI call this, so a new test
+# is picked up by being dropped in here: no CI job or package.json entry to add. A test that can't
+# run unattended (needs Docker, a Mac, a login) opts out with a `# test: manual` line.
+#
+# Usage: scripts/test [scripts/test-foo.sh ...]  (default: all of them)
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root" || exit 1
+# test-link.sh prompts before replacing a file unless this is set.
+export DOTPICKLES_YES=1
+
+[ "$#" -gt 0 ] || set -- scripts/test-*
+failed=()
+for t in "$@"; do
+  if grep -q '^# test: manual' "$t"; then
+    echo "skip  $t (manual)"
+    continue
+  fi
+  start=$SECONDS
+  if out="$("./$t" 2>&1)"; then
+    if grep -qE '^[[:space:]]*FAIL\b' <<< "$out"; then
+      # A test that reports a failure but exits 0 would pass CI. test-link.sh did, for months.
+      echo "FAIL  $t ($((SECONDS - start))s): printed FAIL but exited 0; make it exit non-zero"
+      sed 's/^/      /' <<< "$out"
+      failed+=("$t")
+    else
+      echo "ok    $t ($((SECONDS - start))s)"
+    fi
+  else
+    echo "FAIL  $t ($((SECONDS - start))s)"
+    sed 's/^/      /' <<< "$out"
+    failed+=("$t")
+  fi
+done
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "${#failed[@]} failed: ${failed[*]}"
+  exit 1
+fi
+echo "all passed"

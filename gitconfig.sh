@@ -5,6 +5,25 @@ set -e
 # shellcheck source=./functions.sh
 source functions.sh
 
+# In a cloud session ~/.gitconfig stays the image's own file, with our settings
+# added. The platform refuses to read it through a symlink and logs "Failed to
+# apply git identity" on every start (#213). When it can read the file, it sets
+# user.name and user.email to Claude's after this runs, so ours come from
+# includes, which git reads later. The image signs commits with the platform's
+# key, which GitHub only verifies when the committer is noreply@anthropic.com,
+# so Claude is the committer and we stay the author. See ADR 0080.
+if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
+  echo "🔨 adding our settings to the cloud image's ~/.gitconfig"
+  fragments="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/home/.gitconfig.d"
+  if [ -L ~/.gitconfig ]; then rm ~/.gitconfig; fi
+  git config --global committer.name Claude
+  git config --global committer.email noreply@anthropic.com
+  for fragment in common claude-agent-common home-identity; do
+    git config --global --replace-all include.path "$fragments/$fragment" "/$fragment\$"
+  done
+  exit 0
+fi
+
 echo "🔨 rebuilding ~/.gitconfig.local"
 rm -f ~/.gitconfig.local
 rm -f ~/.gitconfig.d/1password
@@ -50,11 +69,10 @@ fi
 
 signing=false
 case "$DOTPICKLES_ROLE" in
-  home | container | claude-code-remote | coi-host)
-    # home is the personal-machine identity. container, claude-code-remote, and
-    # coi-host reuse it as a basic identity; the 1Password signing block below is
-    # macOS-only so it's a no-op on Linux containers / the cloud runner (where
-    # commits go through the GitHub integration anyway) / the COI incus host VM.
+  home | container | coi-host)
+    # home is the personal-machine identity. container and coi-host reuse it as a
+    # basic identity; the 1Password signing block below is macOS-only so it's a
+    # no-op on Linux containers / the COI incus host VM.
     echo "  → using home identity for git"
     git config --file ~/.gitconfig.local --add include.path ~/.gitconfig.d/home-identity
 

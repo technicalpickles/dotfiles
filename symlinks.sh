@@ -48,6 +48,19 @@ link config/herdr-app/keys.json "$HOME/.config/herdr-app/keys.json"
 for theme in config/herdr-app/themes/*.json; do
   link "$theme" "$HOME/.config/herdr-app/themes/$(basename "$theme")"
 done
+# Layouts: only the ones we own. The shipped ones (main, terminals, win98) are
+# rewritten by the app on update. main-copy is a fork of main that swaps in
+# pickleton mods from the pickleton repo (herdr/app-mods/install links those).
+mkdir -p "$HOME/.config/herdr-app/layouts"
+for layout in config/herdr-app/layouts/*.json; do
+  link "$layout" "$HOME/.config/herdr-app/layouts/$(basename "$layout")"
+done
+# Mods we own (config/herdr-app/mods/<name>), one symlink each: shipped mods
+# share ~/.config/herdr-app/mods and the app rewrites them on update.
+mkdir -p "$HOME/.config/herdr-app/mods"
+for mod in config/herdr-app/mods/*/; do
+  link "${mod%/}" "$HOME/.config/herdr-app/mods/$(basename "$mod")"
+done
 # Seed the theme without owning settings.json: only when none is set, so a
 # later pick from the app's theme menu sticks.
 herdr_app_settings="$HOME/.config/herdr-app/settings.json"

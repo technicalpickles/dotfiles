@@ -9,5 +9,4 @@ Comments on PRs and issues in the user's own private repos (`technicalpickles/*`
 **How to apply:**
 
 - Check `gh repo view <repo> --json visibility` when unsure. Public repos, org-owned repos, and anyone else's repo keep the confirm step.
-- Still write in the user's voice, with no em-dashes.
 - This covers comments only. Committing, pushing, opening and merging PRs follow their own rules.

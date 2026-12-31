@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+echo "Small tools for working with a ledger."

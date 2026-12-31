@@ -13,18 +13,6 @@ LaunchAgents are macOS's native way to run programs automatically at login or on
 
 ## Available Agents
 
-### `com.technicalpickles.disable-spotlight.plist`
-
-Disables Spotlight indexing on all volumes at startup.
-
-**What it does:**
-
-- Runs `mdutil -a -i off` to disable Spotlight indexing
-- Logs output to system logs and `/tmp/` files
-- Runs once at login (doesn't stay resident)
-
-**Note:** This requires sudo privileges. You may need to configure passwordless sudo for mdutil, or Spotlight will re-enable on reboot.
-
 ### `com.technicalpickles.karabiner-wake-fix.plist`
 
 Forces Karabiner's Core-Service daemon to restart immediately on wake instead of waiting
@@ -50,6 +38,7 @@ Loads the role-scoped agent SSH keys ([ADR 0031](../doc/adr/0031-role-scoped-age
 **What it does:**
 
 - Runs `bin/load-agent-ssh-keys`, which `ssh-add --apple-use-keychain`s every `~/.ssh/agents/*/id_ed25519` that isn't already in the agent, skipping keys Automic Vault's agent serves ([ADR 0059](../doc/adr/0059-automic-vault-for-git-signing-and-agent-ssh.md)). On AV machines it's effectively a no-op, and launchd jobs that sign or push go through AV, which may fail closed without a Verified Launcher.
+- At login it can run before AV's socket is up, so on a machine where ssh uses AV's agent, a key with no private file is retried for up to 60s
 - `RunAtLoad` only -- launchd's agent is per-login-session, so one load at session start covers every scheduled job for that session
 - Logs to `/tmp/com.technicalpickles.agent-ssh-keys.{out,err}`
 
@@ -111,7 +100,7 @@ Keeps the codebase-memory-mcp graph current for every pickletown repo, not just 
 - Indexes each repo's default checkout under `~/pickleton/repos` (`worktrees/main` or `checkout`), or under `~/github.com/technicalpickles` (plain checkouts) on machines without pickletown (`CBM_REPOS` overrides), under CBM's default path-derived project name, the same one a session there queries and watches, skipping branch worktrees
 - Logs only when node/edge counts changed or something failed, to `/tmp/com.technicalpickles.cbm-reindex.{out,err}`
 
-**Prerequisites:** `codebase-memory-mcp` installed by mise (`config/mise/conf.d/dotfiles.toml`), and `gtimeout` from Homebrew `coreutils` (in `Brewfile`). Each repo's index call is capped at 30 minutes (`CBM_REINDEX_TIMEOUT`), so one hung call can't hold the lock forever. A repo that keeps timing out shows up as `index failed: <repo>` / `timed out` in the log; add it to `EXCLUDE` in the script.
+**Prerequisites:** `codebase-memory-mcp` installed by mise (`config/mise/not-remote/codebase-memory.toml`), and `gtimeout` from Homebrew `coreutils` (in `Brewfile`). Each repo's index call is capped at 30 minutes (`CBM_REINDEX_TIMEOUT`), so one hung call can't hold the lock forever. A repo that keeps timing out shows up as `index failed: <repo>` / `timed out` in the log; add it to `EXCLUDE` in the script.
 
 ### `home/com.technicalpickles.task-sync.plist`
 
@@ -129,6 +118,24 @@ Syncs Taskwarrior (TaskChampion) history to the personal sync server so tasks st
 
 - `~/.config/task/sync.rc` populated with real sync creds (written by `taskrc.sh` from `op://picklehome/TaskChampion Sync`)
 
+### `home/com.technicalpickles.slacrawl-sync.plist`
+
+Archives Slack Desktop's cached messages into `~/.slacrawl/slacrawl.db` with [slacrawl](https://github.com/openclaw/slacrawl), so older messages stay searchable after Slack drops them from its cache.
+
+**Role:** home only (gated by `running_home_role`; see "Role-gated agents" below).
+
+**What it does:**
+
+- Runs `bin/slacrawl-sync` at 12:00 and 21:00. It reads local files only, with no Slack token
+- Skips the sync when Slack's saved messages haven't changed, because each sync grows the database by about 0.5MB even with nothing new. `slacrawl-sync --force` syncs anyway
+- Logs counts, never message text, to `/tmp/com.technicalpickles.slacrawl-sync.{out,err}`
+- Exits 3 with a warning when the counts from `slacrawl --json doctor` look wrong (blobs not decoded, no messages, fewer than before), and syncs again next run
+
+**Prerequisites:**
+
+- `slacrawl` installed by mise (`config/mise/home/slacrawl.toml`), and `node`, which it needs to decode messages
+- `~/.slacrawl/config.toml`, created by `slacrawl init` and not managed here. Set `include_drafts = false` under `[slack.desktop]` before the first sync, or unsent drafts get archived too
+
 ## Setup
 
 The `install.sh` script automatically symlinks all `.plist` files from this directory to `~/Library/LaunchAgents/`. Plists in platform-gated subdirectories (e.g. `arm64-macos/`) are linked only when the host matches.
@@ -144,6 +151,8 @@ Agents that only make sense on a specific platform live in a subdirectory whose 
 To add a new gate, add a predicate to `functions.sh` and a matching loop in `symlinks.sh`. Drop plists in the corresponding subdirectory; nothing else changes.
 
 Moving a plist between gates (e.g. top-level -> `arm64-macos/`) leaves behind a dangling `~/Library/LaunchAgents` symlink pointing at the old path. `symlinks.sh` detects these and repoints them to the plist's new location, then force-reloads via `launchctl unload`/`load`. This reload is necessary because a reboot alone isn't enough: launchd caches the already-loaded job in memory and won't notice the plist moved until its next full re-scan, which can itself silently fail if the symlink is still dangling at that point.
+
+To retire a job, delete its plist. The next `symlinks.sh` run on each machine unloads the job and removes the link. Dangling links that point outside this repo only get a warning.
 
 ## Role-gated agents
 
@@ -161,63 +170,66 @@ Manual installation:
 # Link the agents
 ./symlinks.sh
 
-# Load the agent (test without reboot)
-./launchagents.sh load com.technicalpickles.disable-spotlight
+# Load an agent now, without a reboot
+./launchagents.sh load com.technicalpickles.agent-ssh-keys
 
 # Check status
-./launchagents.sh status com.technicalpickles.disable-spotlight
+./launchagents.sh status com.technicalpickles.agent-ssh-keys
 
 # Unload if needed
-./launchagents.sh unload com.technicalpickles.disable-spotlight
+./launchagents.sh unload com.technicalpickles.agent-ssh-keys
 ```
 
 ## Testing
 
-Before committing to a LaunchAgent:
+`launchagents.sh` takes a label (with or without `.plist`) for `load`, `unload`, `reload`, `status`, `logs` and `validate`, and `list` shows every agent. The examples use `com.technicalpickles.agent-ssh-keys`, which runs once at load and logs to `/tmp`, so each step shows a result.
 
-1. **Test the command manually:**
-
-   ```bash
-   sudo mdutil -a -i off
-   sudo mdutil -a -s # Verify it's off
-   ```
-
-2. **Load the agent without reboot:**
+1. **Run the command by hand** with the plist's exact arguments, since launchd won't give it your shell's PATH or aliases:
 
    ```bash
-   ./launchagents.sh load com.technicalpickles.disable-spotlight
+   ~/.pickles/bin/load-agent-ssh-keys
    ```
 
-3. **Check the logs:**
+2. **Validate the plist:**
 
    ```bash
-   ./launchagents.sh logs com.technicalpickles.disable-spotlight
-   
-   # Or manually:
-   cat /tmp/com.technicalpickles.disable-spotlight.out
-   cat /tmp/com.technicalpickles.disable-spotlight.err
-   tail -f /var/log/system.log | grep disable-spotlight
+   ./launchagents.sh validate com.technicalpickles.agent-ssh-keys
    ```
 
-4. **Verify it ran:**
+3. **Load it without a reboot.** An agent with `RunAtLoad` runs now; one on `StartInterval` or `StartCalendarInterval` alone waits for its first slot, so `launchctl kickstart gui/$(id -u)/<label>` runs it immediately:
 
    ```bash
-   ./launchagents.sh status com.technicalpickles.disable-spotlight
+   ./launchagents.sh load com.technicalpickles.agent-ssh-keys
    ```
 
-5. **Test a full reboot:**
+4. **Check that it ran.** `logs` prints the `/tmp/<label>.{out,err}` files and the last 5 minutes of system log:
+
    ```bash
-   # After reboot, check if Spotlight is still disabled
-   sudo mdutil -a -s
+   ./launchagents.sh status com.technicalpickles.agent-ssh-keys
+   ./launchagents.sh logs com.technicalpickles.agent-ssh-keys
    ```
+
+5. **After editing the plist, reload it.** launchd keeps the loaded copy in memory until then:
+
+   ```bash
+   ./launchagents.sh reload com.technicalpickles.agent-ssh-keys
+   ```
+
+6. **Reboot once** and check `status` and `logs` again, for agents that matter at login.
 
 ## Troubleshooting
 
 ### Agent isn't loading
 
 ```bash
+# Is it linked, and does the link resolve?
+ls -la ~/Library/LaunchAgents/ < label > .plist
+
 # Check for errors in the plist file
-plutil -lint ~/Library/LaunchAgents/com.technicalpickles.disable-spotlight.plist
+plutil -lint ~/Library/LaunchAgents/ < label > .plist
+
+# Is launchd tracking it?
+launchctl list | grep technicalpickles
 
 # Check launchd logs
 log show --predicate 'subsystem == "com.apple.launchd"' --last 30m
@@ -225,23 +237,7 @@ log show --predicate 'subsystem == "com.apple.launchd"' --last 30m
 
 ### Sudo password required
 
-LaunchAgents run without a terminal, so interactive sudo won't work. Options:
-
-1. **Configure sudoers (recommended for specific commands):**
-
-   ```bash
-   # Edit sudoers file
-   sudo visudo
-
-   # Add this line (replace YOUR_USERNAME):
-   YOUR_USERNAME ALL=(ALL) NOPASSWD: /usr/bin/mdutil
-   ```
-
-2. **Use System Integrity Protection (SIP) settings** (not recommended)
-
-3. **Alternative: Use System Settings** instead of LaunchAgent:
-   - System Settings → Siri & Spotlight → Spotlight Privacy
-   - Add volumes/directories to exclude
+LaunchAgents run without a terminal, so interactive sudo won't work. Grant the one command the agent needs with a `NOPASSWD` rule in `/etc/sudoers.d/`, installed from a template by the script that owns the agent, the way `karabinerconfig.sh` does for `karabiner-wake-fix` ([ADR 0045](../doc/adr/0045-sudoers.d-templates-for-launchagent-root-actions.md)). Never a blanket rule.
 
 ### Command runs but doesn't work
 
@@ -249,15 +245,23 @@ Check:
 
 - Full paths are used (no relative paths or aliases)
 - Environment variables are set explicitly (PATH isn't inherited)
-- Log files for errors
+- `./launchagents.sh logs <label>` for errors
 
 ### Want to disable an agent
 
 ```bash
-./launchagents.sh unload com.technicalpickles.disable-spotlight
+./launchagents.sh unload <label>
 # Or delete the symlink:
-rm ~/Library/LaunchAgents/com.technicalpickles.disable-spotlight.plist
+rm ~/Library/LaunchAgents/<label>.plist
 ```
+
+## Checking health
+
+`bin/dotfiles-doctor` fails when an agent isn't loaded, its last run exited non-zero or died to a signal, or a `KeepAlive` agent isn't running. For a scheduled agent it also fails when the last success is older than twice the largest gap between runs.
+
+launchd keeps no record of the last success, so scheduled agents run through `bin/launchagent-run <label> <command...>`, which touches `~/.local/state/launchagents/<label>` when the command exits 0. An agent with no stamp is measured from when its plist was linked. Staleness isn't judged just after waking from sleep, for as long as the gap between runs, up to an hour.
+
+After a plist changes, reload the agent (`./launchagents.sh reload <label>`): launchd runs the copy it already has in memory, so the doctor reports `no recorded success (reload it?)` until you do.
 
 ## Creating New Agents
 
@@ -278,14 +282,27 @@ rm ~/Library/LaunchAgents/com.technicalpickles.disable-spotlight.plist
    <string>/tmp/com.technicalpickles.{name}.err</string>
    ```
 
-4. **Test thoroughly** before committing:
+4. **Run a scheduled agent through the wrapper**, with its own `Label` (`scripts/test-launchagent-run.sh` fails otherwise):
+
+   ```xml
+   <key>ProgramArguments</key>
+   <array>
+       <string>/bin/bash</string>
+       <string>-c</string>
+       <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.{name} $HOME/.pickles/bin/{name}</string>
+   </array>
+   ```
+
+   The doctor reads `StartInterval` and `StartCalendarInterval` with `Minute`, `Hour` and `Weekday`. It fails on `Day`, `Month` or a `KeepAlive` dictionary until it learns them.
+
+5. **Test thoroughly** before committing:
 
    - Validate plist syntax: `plutil -lint your-file.plist`
    - Load and test: `./launchagents.sh load {name}`
    - Check logs after loading
    - Test after a full reboot
 
-5. **Document it** in this README
+6. **Document it** in this README
 
 ## Key Properties Reference
 

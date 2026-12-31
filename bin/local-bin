@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run a devDependency from this repo's node_modules, installing with `npm ci` first when it is
+# missing. The one way to call tsc or prettier here: a bare `tsc` falls through to whatever
+# global copy is on PATH (the cloud image ships TypeScript 6, the lockfile pins 5.9), and
+# `npm exec` with no local copy downloads the latest one.
+# Usage: bin/local-bin <tool> [args...]
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tool="${1:?usage: bin/local-bin <tool> [args...]}"
+shift
+
+if [ ! -x "$root/node_modules/.bin/$tool" ]; then
+  echo "local-bin: $tool is not in node_modules, running npm ci" >&2
+  (cd "$root" && npm ci --no-audit --no-fund) >&2
+fi
+
+exec "$root/node_modules/.bin/$tool" "$@"

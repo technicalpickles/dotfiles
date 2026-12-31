@@ -22,7 +22,6 @@ claude/
 │   ├── claude.jsonc       # Claude Code's own docs, plugin cache, cq
 │   ├── codebase-memory-mcp.jsonc # codebase-memory-mcp cache dir
 │   ├── colima.jsonc       # Colima container runtime
-│   ├── crit.jsonc         # crit code review tool (Tailscale remote-review pattern)
 │   ├── datadog.jsonc      # Datadog API hosts
 │   ├── docker.jsonc       # Docker container management
 │   ├── docs.jsonc         # Reference documentation sites
@@ -115,7 +114,7 @@ Stack files hold per-topic permissions and sandbox arrays (no scalars):
 }
 ```
 
-All keys are optional. A stack can have only `permissions`, only `sandbox`, or both.
+All keys are optional. A stack can have only `permissions`, only `sandbox`, or both. `excludeRoles` lists roles that skip the stack, for tools that role never has.
 
 ## How Merging Works
 

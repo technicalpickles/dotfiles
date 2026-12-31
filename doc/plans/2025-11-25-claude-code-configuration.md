@@ -1,7 +1,5 @@
 # Claude Code Configuration Management Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Automate Claude Code configuration with role-based settings, permissions, and plugin management using generated settings.json.
 
 **Architecture:** Follow existing gitconfig.sh pattern - generator script merges JSON fragments (base + role-specific) while preserving local-only settings. Idempotent marketplace/plugin installation integrated into generation script.

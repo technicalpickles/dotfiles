@@ -8,7 +8,7 @@
     <array>
         <string>/bin/bash</string>
         <string>-c</string>
-        <string>exec $HOME/.pickles/bin/cbm-reindex</string>
+        <string>exec $HOME/.pickles/bin/launchagent-run com.technicalpickles.cbm-reindex $HOME/.pickles/bin/cbm-reindex</string>
     </array>
     <key>StartInterval</key>
     <integer>3600</integer>

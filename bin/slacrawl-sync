@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+#
+# Archive Slack Desktop's cached messages into ~/.slacrawl/slacrawl.db.
+#
+# Usage: slacrawl-sync [--force]
+#
+# Skips the run when Slack's saved state hasn't changed since the last good
+# sync: every sync appends ~2k rows to slacrawl's change journal (about 0.5MB)
+# even when there is nothing new, and slacrawl has no compaction for it.
+# --force syncs anyway.
+#
+# A sync can exit 0 and still have missed messages, so the counts from
+# `slacrawl --json doctor` are checked afterwards. If they look wrong it warns,
+# exits 3 and doesn't remember the run, so it keeps warning until a sync looks right.
+#
+# Run twice a day by LaunchAgents/home/com.technicalpickles.slacrawl-sync.plist.
+# Reads local files only: no Slack token, no network.
+
+set -euo pipefail
+
+# launchd's PATH has neither tool. slacrawl decodes messages with node, and
+# without it still exits 0 with most messages missing, so check for both.
+export PATH="$HOME/.local/share/mise/shims:/usr/bin:/bin:/usr/sbin:/sbin"
+
+slack_state="$HOME/Library/Application Support/Slack/IndexedDB"
+stamp="$HOME/.slacrawl/last-sync-fingerprint"
+good_count="$HOME/.slacrawl/last-good-message-count"
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+
+for tool in slacrawl node; do
+  if ! "$tool" --version > /dev/null 2>&1; then
+    log "error: $tool isn't runnable through mise" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d "$slack_state" ]]; then
+  log "error: no Slack Desktop state at $slack_state" >&2
+  exit 1
+fi
+
+# Messages live in the .blob files, one per workspace, rewritten as a set.
+# Taken before the sync, so a write during it triggers the next run.
+fingerprint=$(
+  find "$slack_state" -type f -path '*.blob/*' -exec stat -f '%N %z %m' {} + \
+    | sort | shasum -a 256 | cut -d' ' -f1
+)
+
+if [[ "${1:-}" != "--force" && -f "$stamp" && "$(< "$stamp")" == "$fingerprint" ]]; then
+  log "skipped: Slack's saved messages haven't changed"
+  exit 0
+fi
+
+# "candidates decoded failures messages", or non-zero when doctor's output can't be read.
+counts() {
+  slacrawl --json doctor 2> /dev/null | jq -er '
+    [(.desktop_source.indexeddb | .candidate_count, .decoded_blob_count, .decode_failure_count), .status.messages]
+    | if all(type == "number") then join(" ") else error("missing count") end' 2> /dev/null
+}
+
+# Forget the last good run first, so a failed or warned --force isn't skipped over.
+rm -f "$stamp"
+
+if ! output=$(slacrawl --no-color sync --source wiretap 2>&1); then
+  log "error: sync failed" >&2
+  echo "$output" >&2
+  exit 1
+fi
+
+log "synced:$(grep -m1 'messages=' <<< "$output" || true)"
+
+warnings=()
+if ! after=$(counts); then
+  warnings+=("couldn't read the counts from slacrawl doctor")
+else
+  read -r candidates decoded failures messages <<< "$after"
+  ((candidates == 0)) && warnings+=("found no message blobs in Slack's saved state")
+  ((decoded < candidates)) && warnings+=("decoded only $decoded of $candidates message blobs")
+  ((failures > 0)) && warnings+=("failed to decode $failures message blobs")
+  ((messages == 0)) && warnings+=("the archive has no messages")
+  if [[ -f "$good_count" ]] && ((messages < $(< "$good_count"))); then
+    warnings+=("the archive went from $(< "$good_count") messages to $messages (if you purged it, delete $good_count)")
+  fi
+fi
+
+if ((${#warnings[@]} > 0)); then
+  for warning in "${warnings[@]}"; do
+    log "warning: $warning" >&2
+  done
+  exit 3
+fi
+
+echo "$messages" > "$good_count"
+echo "$fingerprint" > "$stamp"

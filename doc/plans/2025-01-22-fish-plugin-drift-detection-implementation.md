@@ -1,7 +1,5 @@
 # Fish Plugin Drift Detection Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Detect manually-added fish plugins and handle them appropriately based on interactive vs non-interactive mode.
 
 **Architecture:** Core plugins defined in `config/fish/core_plugins`. `fish.sh` reads this file, compares against current `fish_plugins`, detects drift, and prompts (interactive) or auto-preserves (non-interactive).

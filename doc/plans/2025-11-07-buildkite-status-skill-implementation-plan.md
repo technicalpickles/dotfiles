@@ -1,7 +1,5 @@
 # Buildkite Status Skill Improvements Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Fix critical gaps in buildkite-status skill by adding log retrieval workflows, tool capability documentation, and URL-to-logs workflow.
 
 **Architecture:** Add two new workflows to SKILL.md (investigating from URL, retrieving logs), create three reference files (tool capabilities, URL parsing, troubleshooting), and two helper scripts (parse URL, get logs). No tests required - this is documentation and helper scripts for Claude consumption.

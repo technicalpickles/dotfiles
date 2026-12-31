@@ -3,10 +3,17 @@
 set -eo pipefail
 
 # Parse flags
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --yes | -y) export DOTPICKLES_YES=1 ;;
+    # Cloud setup commands can't count on the env var detection reads, so take it as a flag.
+    --role)
+      export DOTPICKLES_ROLE="${2:?--role needs a value}"
+      shift
+      ;;
+    --role=*) export DOTPICKLES_ROLE="${1#--role=}" ;;
   esac
+  shift
 done
 
 # Automated container builds (DOCKER_BUILD, same signal functions.sh uses to
@@ -40,6 +47,9 @@ fi
 source ./functions.sh
 echo "role: $DOTPICKLES_ROLE"
 
+# Child scripts add their skipped links to one file; print them all last, even if one fails.
+start_skipped_links_summary
+
 # Guard: non-interactive without --yes is an error
 if [ "${DOTPICKLES_YES:-}" != "1" ] && [ ! -t 0 ]; then
   echo "Error: not running interactively. Use --yes/-y for unattended mode." >&2
@@ -62,14 +72,42 @@ if running_macos; then
   brew_bundle
 fi
 
-git submodule init
-git submodule update
+# The only submodule is a vim plugin, which a cloud session doesn't use.
+if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+  git submodule init
+  git submodule update
+fi
 
 link_directory_contents home
 
 mkdir -p "$HOME/.config"
 ./miseconfig.sh
 link_directory_contents config
+
+# claude-code-remote: no brew, and mise isn't in the image. Install it from the GitHub
+# release (MISE_VERSION skips the installer's index lookup on mise.jdx.dev; the installer
+# checks the archive's SHA-256), then the global tools. Repo-local tools (skift's sqlc, ...)
+# are `mise install` in that repo.
+if [ "$DOTPICKLES_ROLE" = "claude-code-remote" ]; then
+  export PATH="$HOME/.local/bin:$PATH"
+  if ! command_available mise; then
+    echo "🧰 installing mise"
+    mise_installer="$(mktemp)"
+    if curl -fsSL https://mise.run -o "$mise_installer"; then
+      # renovate: datasource=github-releases depName=jdx/mise
+      MISE_VERSION=v2026.12.15 MISE_INSTALL_FROM_GITHUB=1 sh "$mise_installer" || echo "  ⚠ mise install failed" >&2
+    else
+      echo "  ⚠ could not download the mise installer" >&2
+    fi
+    rm -f "$mise_installer"
+  fi
+  if command_available mise; then
+    # From $HOME, so this repo's own mise.toml doesn't shadow the global config.
+    mise --cd "$HOME" install || echo "  ⚠ some mise tools failed to install" >&2
+  else
+    echo "  ⚠ mise not found, skipping tool install" >&2
+  fi
+fi
 
 # No brew on Coder; fish/herdr/yq/worktrunk go in global config.toml since conf.d/ also applies on macOS.
 # No gh here: a mise shim would shadow the template's authenticated /usr/local/bin/gh.
@@ -103,8 +141,11 @@ fi
 echo
 
 ./gitconfig.sh
-./sshconfig.sh
-./taskrc.sh
+# Cloud sessions have no SSH and no taskwarrior.
+if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+  ./sshconfig.sh
+  ./taskrc.sh
+fi
 
 if running_macos; then
   ./karabinerconfig.sh
@@ -142,12 +183,17 @@ echo
 
 if ! running_codespaces; then
   #  ./vim.sh
-  ./tmux.sh
-  ./fish.sh
-  ./bash.sh
+  # No one types at a cloud session, so it skips the terminal setup.
+  if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+    ./tmux.sh
+    ./fish.sh
+    ./bash.sh
+  fi
   ./skills.sh
-  ./herdr.sh
-  ./prime.sh
+  if [ "$DOTPICKLES_ROLE" != "claude-code-remote" ]; then
+    ./herdr.sh
+    ./prime.sh
+  fi
 fi
 
 echo "✅ Done"

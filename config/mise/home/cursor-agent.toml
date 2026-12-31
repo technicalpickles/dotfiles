@@ -8,7 +8,7 @@
 # reads it from there (renovate.json, custom.cursor-agent datasource).
 [tools."http:cursor-agent"]
 # renovate: datasource=custom.cursor-agent depName=cursor-agent versioning=loose
-version = "2026.11.13-eacade1"
+version = "2026.12.29-c9d2c23"
 
 [tools."http:cursor-agent".platforms]
 macos-arm64 = { url = "https://downloads.cursor.com/lab/{{version}}/darwin/arm64/agent-cli-package.tar.gz" }

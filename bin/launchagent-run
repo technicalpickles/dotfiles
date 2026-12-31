@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# Usage: launchagent-run <label> <command...>
+#
+# Runs the command and, when it exits 0, touches
+# ~/.local/state/launchagents/<label>. launchd keeps no record of when a job
+# last succeeded, so that file's mtime is what dotfiles-doctor judges
+# staleness by. Every scheduled LaunchAgent runs through this.
+#
+# Always exits with the command's status. A failed run leaves the old stamp.
+
+set -u
+
+if [[ $# -lt 2 ]]; then
+  echo "usage: launchagent-run <label> <command...>" >&2
+  exit 2
+fi
+
+label="$1"
+shift
+
+"$@"
+status=$?
+
+if [[ $status -eq 0 ]]; then
+  state_dir="$HOME/.local/state/launchagents"
+  if ! { mkdir -p "$state_dir" && touch "$state_dir/$label"; }; then
+    echo "launchagent-run: couldn't record success for $label" >&2
+  fi
+fi
+
+exit $status

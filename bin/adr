@@ -1,3 +1,18 @@
 #!/usr/bin/env bash
+# Run adr-tools from node_modules. Only `new` is supported: adr-tools 2.0.4 (its last release)
+# crashes on `list` (TypeError in its status parser) and `update` renames ADR files to match
+# their titles before crashing on the title of ADR 24, so both are refused here.
+set -euo pipefail
 
-exec npm exec adr-tools -- "$@"
+case "${1:-}" in
+  list)
+    echo "adr: list is not supported (adr-tools crashes on it); use: ls doc/adr" >&2
+    exit 1
+    ;;
+  update)
+    echo "adr: update is not supported (adr-tools renames ADR files to match their titles, then crashes)" >&2
+    exit 1
+    ;;
+esac
+
+exec "$(dirname "${BASH_SOURCE[0]}")/local-bin" adr-tools "$@"

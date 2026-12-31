@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034,SC2154 # sourced by bin/safe, which sets role and reads these variables
 # prime-agent profile, sourced by bin/safe (ADR 0064). Agent state (sessions,
 # settings, skills) is the real ~/.prime/agent, granted in prime-agent.sb, like
 # pi's ~/.pi. The daemon socket and kernel venv stay in the tool's private root,

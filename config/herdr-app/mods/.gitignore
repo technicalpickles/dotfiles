@@ -1,0 +1,4 @@
+# The app writes these into each mod dir
+gpui-kit.d.ts
+herdr.d.ts
+jsconfig.json

@@ -82,7 +82,13 @@ link_directory_contents() {
   # config/herdr-app is file-linked the same way, for the same reason.
   # config/herdr-core is file-linked likewise (templates only).
   local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
+  # A cloud session gets only what something there reads (ADR 0080): mise's
+  # global config, and the ignore file home/.gitconfig.d/common points at.
+  local cloud_links=" config/mise home/.gitignore "
   for linkable in $(find_targets "${directory}"); do
+    if [ "${DOTPICKLES_ROLE:-}" = "claude-code-remote" ] && [[ "$cloud_links" != *" $linkable "* ]]; then
+      continue
+    fi
     local should_skip=false
     for s in "${skip[@]}"; do
       if [[ "$linkable" = "$s" ]]; then
@@ -133,6 +139,69 @@ backup_path() {
   echo "$backup"
 }
 
+# True when a path runs through a git worktree: Claude Code's (.claude/worktrees/)
+# or a wt-managed one (.git/wt/). Links into one dangle once it is removed.
+in_worktree_path() {
+  case "$1" in
+    */.claude/worktrees/* | */.git/wt/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Wrong symlinks link() skipped, reprinted by report_skipped_links so they
+# aren't lost in a long run. A script run on its own keeps them in this array and
+# reports them from its own EXIT trap. A script that runs others (install.sh)
+# calls start_skipped_links_summary: skips go to a shared file instead, which
+# child scripts append to and only the top-level script prints, last.
+SKIPPED_LINKS=()
+
+# Make this process the one that prints the run's summary, unless an outer script already is.
+start_skipped_links_summary() {
+  [ -z "${DOTPICKLES_SKIPPED_FILE:-}" ] || return 0
+  DOTPICKLES_SKIPPED_FILE="$(mktemp)"
+  export DOTPICKLES_SKIPPED_FILE
+  trap 'report_skipped_links; rm -f "$DOTPICKLES_SKIPPED_FILE"' EXIT
+}
+
+report_skipped_links() {
+  local -a skipped_links=()
+  local skipped
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    if [ -s "$DOTPICKLES_SKIPPED_FILE" ]; then
+      while IFS= read -r skipped; do
+        skipped_links+=("$skipped")
+      done < "$DOTPICKLES_SKIPPED_FILE"
+      : > "$DOTPICKLES_SKIPPED_FILE"
+    fi
+  elif [ "${#SKIPPED_LINKS[@]}" -gt 0 ]; then
+    skipped_links=("${SKIPPED_LINKS[@]}")
+    SKIPPED_LINKS=()
+  fi
+  [ "${#skipped_links[@]}" -gt 0 ] || return 0
+  echo
+  echo "⚠️  ${#skipped_links[@]} wrong symlink(s) were skipped:"
+  for skipped in "${skipped_links[@]}"; do
+    echo "   $skipped"
+  done
+}
+
+record_skipped_link() {
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    # The top-level script prints it; don't report from here.
+    echo "$1" >> "$DOTPICKLES_SKIPPED_FILE"
+    return 0
+  fi
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
+link() {
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
 link() {
   local linkable="$1"
   local target="$2"
@@ -143,11 +212,16 @@ link() {
     # Target is a symlink
     if [ "$(readlink "$target")" = "$source" ]; then
       echo "🔗 $display_target -> already linked"
+    elif in_worktree_path "$(readlink "$target")" && ! in_worktree_path "$source"; then
+      # Points into a worktree that will go away, even if it exists now.
+      echo "🔗 $display_target -> was linked into a worktree ($(readlink "$target")), linking from $linkable"
+      ln -sfn "$source" "$target"
     elif confirm "🔗 $display_target -> linked to $(readlink "$target"). Repoint to ${linkable}? [y/N]"; then
       echo "🔗 $display_target -> linking from $linkable"
-      ln -Ff -s "$source" "$target"
+      ln -sfn "$source" "$target"
     else
       echo "🔗 $display_target -> skipped (wrong symlink)"
+      record_skipped_link "$display_target -> $(readlink "$target") (wanted $linkable)"
     fi
   elif [ -e "$target" ]; then
     # Target exists as real file or directory
@@ -175,7 +249,8 @@ link() {
 # plist moved (e.g. a platform-gating move like LaunchAgents/foo.plist ->
 # LaunchAgents/arm64-macos/foo.plist). Repoint them and force launchd to
 # reload, since launchd runs an already-loaded job from memory and won't
-# notice the plist moved until the next full re-scan (reboot).
+# notice the plist moved until the next full re-scan (reboot). A plist that was
+# deleted from the repo gets its job unloaded and its link removed.
 repoint_dangling_launchagents() {
   local agents_dir="$HOME/Library/LaunchAgents"
   [ -d "$agents_dir" ] || return 0
@@ -195,8 +270,21 @@ repoint_dangling_launchagents() {
       current_repo_path="$(find "$DIR/LaunchAgents" -maxdepth 1 -name "$name" -type f)"
     fi
 
+    if [ -z "$current_repo_path" ] && running_home_role && [ -d "$DIR/LaunchAgents/home" ]; then
+      current_repo_path="$(find "$DIR/LaunchAgents/home" -maxdepth 1 -name "$name" -type f)"
+    fi
+
     if [ -z "$current_repo_path" ]; then
-      echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+      case "$(readlink "$target")" in
+        "$DIR"/LaunchAgents/* | "$(cd "$DIR" && pwd -P)"/LaunchAgents/* | "$HOME"/.pickles/LaunchAgents/*)
+          echo "🧹 $name is gone from the repo, unloading it and removing the link"
+          launchctl bootout "gui/$UID/${name%.plist}" 2> /dev/null || true
+          rm "$target"
+          ;;
+        *)
+          echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+          ;;
+      esac
       continue
     fi
 
@@ -279,7 +367,7 @@ dotpickles_detect_role
 # "~/Vaults/x/**/*.md" got its "/**/" eaten as an empty /* */ block comment,
 # silently corrupting real permission values. python3 is present on both macOS
 # and Ubuntu noble, and one string-aware implementation removes the whole class
-# of "two parsers that disagree" bug. See bin/test-read-json.
+# of "two parsers that disagree" bug. See scripts/test-read-json.sh.
 read_json() {
   local file="$1"
   if ! command -v python3 > /dev/null 2>&1; then
