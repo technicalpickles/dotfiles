@@ -214,6 +214,41 @@ else
 fi
 echo
 
+# Test 10: a parent's summary names links skipped by a child script, and nothing is printed mid-run
+echo "--- Test 10: child script skips appear in the parent's final summary ---"
+mkdir -p "$TEST_DIR/t10"
+ln -s "$TEST_DIR/elsewhere" "$HOME/parent10"
+ln -s "$TEST_DIR/elsewhere" "$HOME/child10"
+cat > "$TEST_DIR/t10/child.sh" << 'CHILD'
+#!/usr/bin/env bash
+source "$DIR/functions.sh"
+link source/thing "$HOME/child10" <<< n
+echo "child done"
+[ -z "$CHILD_FAILS" ] || exit 3
+CHILD
+chmod +x "$TEST_DIR/t10/child.sh"
+cat > "$TEST_DIR/t10/parent.sh" << 'PARENT'
+#!/usr/bin/env bash
+set -eo pipefail
+source "$DIR/functions.sh"
+start_skipped_links_summary
+link source/thing "$HOME/parent10" <<< n
+"$T10/child.sh"
+echo "parent done"
+PARENT
+chmod +x "$TEST_DIR/t10/parent.sh"
+for mode in ok fails; do
+  out10="$(DIR="$ORIG_DIR" T10="$TEST_DIR/t10" CHILD_FAILS="$([ $mode = fails ] && echo 1)" "$TEST_DIR/t10/parent.sh" 2>&1 || true)"
+  tail10="$(printf '%s\n' "$out10" | tail -4)"
+  before="${out10%%wrong symlink(s) were skipped*}"
+  if [[ "$tail10" == *"2 wrong symlink(s)"* ]] && [[ "$tail10" == *"parent10"* ]] && [[ "$tail10" == *"child10"* ]] && [[ "$(printf '%s' "$out10" | grep -c 'wrong symlink(s) were skipped')" = 1 ]] && [[ "$before" == *"child done"* ]]; then
+    echo "PASS ($mode): one summary at the end naming both links"
+  else
+    bad "summary missing or misplaced ($mode): $out10"
+  fi
+done
+echo
+
 export HOME="$ORIG_HOME"
 [ -n "$ORIG_YES" ] && export DOTPICKLES_YES="$ORIG_YES"
 
