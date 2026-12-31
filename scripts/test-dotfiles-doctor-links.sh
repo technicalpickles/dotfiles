@@ -3,6 +3,8 @@
 # symlinks.sh make, in a temporary HOME. uname is faked as an arm64 Mac so the
 # gost link is in play; launchctl and plutil are stubs, so only the link lines
 # of the doctor's output are judged.
+# The doctor prints paths with a literal ~, and the checks below match that text.
+# shellcheck disable=SC2088
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
