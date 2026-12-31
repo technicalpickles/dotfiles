@@ -47,6 +47,9 @@ fi
 source ./functions.sh
 echo "role: $DOTPICKLES_ROLE"
 
+# Child scripts add their skipped links to one file; print them all last, even if one fails.
+start_skipped_links_summary
+
 # Guard: non-interactive without --yes is an error
 if [ "${DOTPICKLES_YES:-}" != "1" ] && [ ! -t 0 ]; then
   echo "Error: not running interactively. Use --yes/-y for unattended mode." >&2

@@ -149,21 +149,54 @@ in_worktree_path() {
 }
 
 # Wrong symlinks link() skipped, reprinted by report_skipped_links so they
-# aren't lost in a long run. Each script is its own process, so each reports its own.
+# aren't lost in a long run. A script run on its own keeps them in this array and
+# reports them from its own EXIT trap. A script that runs others (install.sh)
+# calls start_skipped_links_summary: skips go to a shared file instead, which
+# child scripts append to and only the top-level script prints, last.
 SKIPPED_LINKS=()
 
+# Make this process the one that prints the run's summary, unless an outer script already is.
+start_skipped_links_summary() {
+  [ -z "${DOTPICKLES_SKIPPED_FILE:-}" ] || return 0
+  DOTPICKLES_SKIPPED_FILE="$(mktemp)"
+  export DOTPICKLES_SKIPPED_FILE
+  trap 'report_skipped_links; rm -f "$DOTPICKLES_SKIPPED_FILE"' EXIT
+}
+
 report_skipped_links() {
-  [ "${#SKIPPED_LINKS[@]}" -gt 0 ] || return 0
-  echo
-  echo "⚠️  ${#SKIPPED_LINKS[@]} wrong symlink(s) were skipped:"
+  local -a skipped_links=()
   local skipped
-  for skipped in "${SKIPPED_LINKS[@]}"; do
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    if [ -s "$DOTPICKLES_SKIPPED_FILE" ]; then
+      while IFS= read -r skipped; do
+        skipped_links+=("$skipped")
+      done < "$DOTPICKLES_SKIPPED_FILE"
+      : > "$DOTPICKLES_SKIPPED_FILE"
+    fi
+  elif [ "${#SKIPPED_LINKS[@]}" -gt 0 ]; then
+    skipped_links=("${SKIPPED_LINKS[@]}")
+    SKIPPED_LINKS=()
+  fi
+  [ "${#skipped_links[@]}" -gt 0 ] || return 0
+  echo
+  echo "⚠️  ${#skipped_links[@]} wrong symlink(s) were skipped:"
+  for skipped in "${skipped_links[@]}"; do
     echo "   $skipped"
   done
-  SKIPPED_LINKS=()
 }
 
 record_skipped_link() {
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    # The top-level script prints it; don't report from here.
+    echo "$1" >> "$DOTPICKLES_SKIPPED_FILE"
+    return 0
+  fi
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
+link() {
   SKIPPED_LINKS+=("$1")
   # Report at exit, unless the script already has an EXIT trap of its own to call it from.
   [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
