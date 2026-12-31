@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Claude Code PreToolUse hook (Bash). Commit signing works in agent sessions
+# (Automic Vault), so an agent never has a reason to turn it off. Denies a
+# command that does: `git -c commit.gpgsign=<false>`, `--no-gpg-sign` on a
+# commit-creating subcommand, or `git config` setting commit.gpgsign false or
+# unsetting it. Everything else passes with no opinion.
+#
+# A guard against habit, not against evasion: it reads the command text only,
+# so a script that turns signing off inside a file (a test committing in a
+# throwaway repo) is not seen. See claude/rules/commit-signing.md.
+#
+# Wired from claude/roles/home.jsonc and work.jsonc with no `if` filter: a
+# `Bash(git commit:*)` pattern would not be known to match `cd x && git commit`
+# or `git -C x commit`. The cheap `gpg` check below stands in for it.
+# Tested by scripts/test-commit-signing-hook.sh.
+set -uo pipefail
+
+cmd=$(jq -r '.tool_input.command // ""' 2> /dev/null) || exit 0
+shopt -s nocasematch
+[[ $cmd == *gpg* ]] || exit 0
+
+deny() {
+  jq -cn --arg what "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: ("Commit signing stays on: \($what) turns it off. Signing works in agent sessions, so run the plain `git commit` (no -c commit.gpgsign, no --no-gpg-sign). If it fails or hangs, report the real error to the user instead of bypassing. See claude/rules/commit-signing.md.")}}'
+  exit 0
+}
+
+# false-ish per git's bool parsing; an empty value is false too.
+is_false() {
+  case "$1" in
+    false | no | off | 0 | "") return 0 ;;
+  esac
+  return 1
+}
+
+# Quoted text is data: blank a quoted string that has whitespace in it, or
+# that follows -m/--message, so a commit message can mention --no-gpg-sign.
+# Other quoted words are unquoted (`commit.gpgsign "false"` stays visible).
+stripped=$(printf '%s' "$cmd" | perl -0777 -pe '
+  s/(-m\s*|--message(?:=|\s+))(?:"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)/$1Q/gs;
+  s/"((?:[^"\\]|\\.)*)"/do { my $x = $1; $x =~ m{\s} ? "Q" : $x }/gse;
+  s/\x27([^\x27]*)\x27/do { my $x = $1; $x =~ m{\s} ? "Q" : $x }/gse;
+' 2> /dev/null) || exit 0
+
+while IFS= read -r seg; do
+  read -r -a words <<< "$seg"
+  # Find `git`, then the words after it.
+  start=-1
+  for i in "${!words[@]}"; do
+    w=${words[$i]#\$}
+    w=${w#\(}
+    if [ "$w" = git ] || [ "${w%/git}" != "$w" ]; then
+      start=$i
+      break
+    fi
+  done
+  [ "$start" -ge 0 ] || continue
+  args=("${words[@]:$((start + 1))}")
+
+  # Global options up to the subcommand; -c carries the config we care about.
+  sub=""
+  n=${#args[@]}
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    a=${args[$i]}
+    case "$a" in
+      -c)
+        i=$((i + 1))
+        kv=${args[$i]:-}
+        if [[ ${kv%%=*} == commit.gpgsign ]]; then
+          if [[ $kv != *=* ]]; then :; elif is_false "${kv#*=}"; then deny "git -c $kv"; fi
+        fi
+        ;;
+      -c?*)
+        kv=${a#-c}
+        if [[ ${kv%%=*} == commit.gpgsign && $kv == *=* ]] && is_false "${kv#*=}"; then deny "git -c $kv"; fi
+        ;;
+      -C | --git-dir | --work-tree | --namespace | --exec-path) i=$((i + 1)) ;;
+      -*) ;;
+      *)
+        sub=$a
+        break
+        ;;
+    esac
+    i=$((i + 1))
+  done
+  [ -n "$sub" ] || continue
+  rest=("${args[@]:$((i + 1))}")
+
+  case "$sub" in
+    commit | merge | rebase | cherry-pick | revert | am)
+      for w in "${rest[@]}"; do
+        [ "$w" = "--no-gpg-sign" ] && deny "git $sub --no-gpg-sign"
+      done
+      ;;
+    config)
+      has_key=0 unset=0 read_only=0 value="" skip=0 key_seen=0
+      for w in "${rest[@]}"; do
+        if [ "$skip" = 1 ]; then
+          skip=0
+          continue
+        fi
+        case "$w" in
+          --get | --get-all | --get-regexp | --list | -l) read_only=1 ;;
+          --unset | --unset-all | --remove-section | unset) unset=1 ;;
+          --type | -f | --file | --blob | --default) skip=1 ;;
+          -* | set | add) ;;
+          *)
+            if [ "$key_seen" = 1 ]; then
+              [ -n "$value" ] || value=$w
+            elif [[ $w == commit.gpgsign ]]; then
+              has_key=1 key_seen=1
+            fi
+            ;;
+        esac
+      done
+      [ "$read_only" = 0 ] && [ "$has_key" = 1 ] || continue
+      if [ "$unset" = 1 ]; then
+        deny "git config --unset commit.gpgsign"
+      elif [ "$key_seen" = 1 ] && [ -n "$value" ] && is_false "$value"; then
+        deny "git config commit.gpgsign $value"
+      fi
+      ;;
+  esac
+done < <(printf '%s\n' "$stripped" | sed -E 's/(\|\||&&|;|\||&)/\n/g')
+exit 0
