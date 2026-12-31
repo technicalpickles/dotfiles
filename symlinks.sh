@@ -97,6 +97,10 @@ fi
 
 # Link arm64-only LaunchAgents (e.g. agents that hard-code /opt/homebrew)
 if running_arm64_macos; then
+  # gost: link only the allowlist the relay LaunchAgent reads, as with herdr.
+  mkdir -p "$HOME/.config/gost"
+  link config/gost/agent-ssh-relay.yml "$HOME/.config/gost/agent-ssh-relay.yml"
+
   echo "🚀 linking arm64-macos LaunchAgents"
   for agent in LaunchAgents/arm64-macos/*.plist; do
     if [ -f "$agent" ]; then
