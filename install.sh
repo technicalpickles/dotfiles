@@ -9,9 +9,13 @@ while [ $# -gt 0 ]; do
     # Cloud setup commands can't count on the env var detection reads, so take it as a flag.
     --role)
       export DOTPICKLES_ROLE="${2:?--role needs a value}"
+      ROLE_FLAG="$DOTPICKLES_ROLE"
       shift
       ;;
-    --role=*) export DOTPICKLES_ROLE="${1#--role=}" ;;
+    --role=*)
+      export DOTPICKLES_ROLE="${1#--role=}"
+      ROLE_FLAG="$DOTPICKLES_ROLE"
+      ;;
   esac
   shift
 done
@@ -46,6 +50,16 @@ fi
 # any value from the environment or .env above). See functions.sh / ADR 0035.
 source ./functions.sh
 echo "role: $DOTPICKLES_ROLE"
+
+# --role home|work is an explicit choice, so remember it: the shells read this
+# file ahead of the hostname check (ADR 0081). Any other value, or no --role,
+# leaves the file alone.
+case "${ROLE_FLAG:-}" in
+  home | work)
+    mkdir -p "$HOME/.config"
+    echo "$ROLE_FLAG" > "$HOME/.config/dotpickles-role"
+    ;;
+esac
 
 # Guard: non-interactive without --yes is an error
 if [ "${DOTPICKLES_YES:-}" != "1" ] && [ ! -t 0 ]; then

@@ -1,17 +1,26 @@
 # Kept in sync with home/.zshenv and config/fish/conf.d/dotpickles-role.fish.
-# See doc/adr/0035, 0040, 0058.
+# See doc/adr/0035, 0040, 0058, 0081.
 if [[ -z "$DOTPICKLES_ROLE" ]]; then
+  _dp_file_role=""
+  { read -r _dp_file_role < "$HOME/.config/dotpickles-role"; } 2> /dev/null || true
+  case "$_dp_file_role" in
+    home | work | work-coder | container | claude-code-remote) ;;
+    *) _dp_file_role="" ;;
+  esac
   if [[ "$CLAUDE_CODE_REMOTE" == "true" ]]; then
     export DOTPICKLES_ROLE=claude-code-remote
   elif [[ "$CODER" == "true" ]]; then
     export DOTPICKLES_ROLE=work-coder
   elif [[ -f /.dockerenv ]] || grep -q 'docker\|lxc\|containerd' /proc/1/cgroup 2> /dev/null || [[ -n "$DOCKER_BUILD" ]]; then
     export DOTPICKLES_ROLE=container
-  elif [[ "$(hostname)" =~ ^josh-nichols- ]]; then
+  elif [[ -n "$_dp_file_role" ]]; then
+    export DOTPICKLES_ROLE="$_dp_file_role"
+  elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
     export DOTPICKLES_ROLE=work
   else
     export DOTPICKLES_ROLE=home
   fi
+  unset _dp_file_role
 fi
 
 # Enable the subsequent settings only in interactive sessions

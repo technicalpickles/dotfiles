@@ -300,14 +300,21 @@ op_ensure_signed_in() {
 # See ADR 0035, 0040, 0058.
 # Precedence: claude-code-remote (cloud is also a container, so it must win) ->
 # work-coder (a Coder workspace's devcontainer is also a container) ->
-# container -> work (hostname) -> home.
+# container -> ~/.config/dotpickles-role -> work (name) -> home. The name is
+# scutil's LocalHostName where scutil exists (macOS), never `hostname`: that falls
+# back to reverse DNS there, and a stale router PTR record once made a home Mac
+# "work". See doc/adr/0081.
 dotpickles_detect_role() {
   if [ -n "${DOTPICKLES_ROLE:-}" ]; then
     return
   fi
 
-  local detected_hostname
-  detected_hostname=$(hostnamectl hostname 2> /dev/null || hostname)
+  local file_role=""
+  { read -r file_role < "$HOME/.config/dotpickles-role"; } 2> /dev/null || true
+  case "$file_role" in
+    home | work | work-coder | container | claude-code-remote) ;;
+    *) file_role="" ;;
+  esac
 
   if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
     DOTPICKLES_ROLE=claude-code-remote
@@ -315,10 +322,20 @@ dotpickles_detect_role() {
     DOTPICKLES_ROLE=work-coder
   elif [ -f /.dockerenv ] || grep -q 'docker\|lxc\|containerd' /proc/1/cgroup 2> /dev/null || [ -n "${DOCKER_BUILD:-}" ]; then
     DOTPICKLES_ROLE=container
-  elif [[ "$detected_hostname" =~ ^josh-nichols- ]]; then
-    DOTPICKLES_ROLE=work
+  elif [ -n "$file_role" ]; then
+    DOTPICKLES_ROLE=$file_role
   else
-    DOTPICKLES_ROLE=home
+    local detected_hostname
+    if command -v scutil > /dev/null 2>&1; then
+      detected_hostname=$(scutil --get LocalHostName 2> /dev/null || true)
+    else
+      detected_hostname=$(hostnamectl hostname 2> /dev/null || hostname)
+    fi
+    if [[ "$detected_hostname" =~ ^josh-nichols- ]]; then
+      DOTPICKLES_ROLE=work
+    else
+      DOTPICKLES_ROLE=home
+    fi
   fi
   export DOTPICKLES_ROLE
 }
