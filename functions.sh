@@ -73,15 +73,31 @@ find_targets() {
   find "$directory" -mindepth 1 -maxdepth 1
 }
 
+# Top-level entries of home/ and config/ that link_directory_contents leaves
+# alone, and the doctor's link checks with it. One list, so the two can't drift.
+# Items managed by their own installer scripts (e.g. fish.sh handles config/fish,
+# sshconfig.sh handles config/1password's role-aware agent.toml symlink).
+# config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
+# session.json, and logs in ~/.config/herdr, which must not land in the repo.
+# config/herdr-app is file-linked the same way, for the same reason.
+# config/herdr-core is file-linked likewise (templates only).
+# config/ssh holds only authorized_keys.home, which sshconfig.sh reads in place
+# (ADR 0054); nothing needs it under ~/.config.
+# config/gost is file-linked by symlinks.sh (arm64 Macs only): ~/.config/gost is
+# a real directory, and the one file in it is the relay's allowlist.
+LINK_SKIP=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core config/ssh config/gost)
+
+# link_skipped <relative path>: succeeds if the path is in LINK_SKIP.
+link_skipped() {
+  local s
+  for s in "${LINK_SKIP[@]}"; do
+    [[ "$1" = "$s" ]] && return 0
+  done
+  return 1
+}
+
 link_directory_contents() {
   local directory="$1"
-  # Items managed by their own installer scripts (e.g. fish.sh handles config/fish,
-  # sshconfig.sh handles config/1password's role-aware agent.toml symlink).
-  # config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
-  # session.json, and logs in ~/.config/herdr, which must not land in the repo.
-  # config/herdr-app is file-linked the same way, for the same reason.
-  # config/herdr-core is file-linked likewise (templates only).
-  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
   # A cloud session gets only what something there reads (ADR 0080): mise's
   # global config, and the ignore file home/.gitconfig.d/common points at.
   local cloud_links=" config/mise home/.gitignore "
@@ -89,14 +105,7 @@ link_directory_contents() {
     if [ "${DOTPICKLES_ROLE:-}" = "claude-code-remote" ] && [[ "$cloud_links" != *" $linkable "* ]]; then
       continue
     fi
-    local should_skip=false
-    for s in "${skip[@]}"; do
-      if [[ "$linkable" = "$s" ]]; then
-        should_skip=true
-        break
-      fi
-    done
-    if $should_skip; then
+    if link_skipped "$linkable"; then
       continue
     fi
 

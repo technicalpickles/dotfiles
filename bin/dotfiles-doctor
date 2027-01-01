@@ -105,28 +105,20 @@ fi
 
 # --- 2. Dotfile symlink health (home/*, config/*) ---
 # Read-only mirror of functions.sh's link_directory_contents(): same skip
-# list (entries managed by their own installer scripts, not plain symlinks)
-# and the same target-path mapping, but only inspects state instead of
+# list (LINK_SKIP: entries managed by their own installer scripts, not plain
+# symlinks) and the same target-path mapping, but only inspects state instead of
 # mutating it.
 check_directory_symlinks() {
   local directory="$1"
   local abs_dir="$DOTFILES_DIR/$directory"
   [ -d "$abs_dir" ] || return 0
 
-  local -a skip=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core)
-  local entry linkable target display_target expected_source should_skip s
+  local entry linkable target display_target expected_source
 
   for entry in $(find_targets "$abs_dir"); do
     linkable="${entry#"$DOTFILES_DIR"/}"
 
-    should_skip=false
-    for s in "${skip[@]}"; do
-      if [[ "$linkable" == "$s" ]]; then
-        should_skip=true
-        break
-      fi
-    done
-    $should_skip && continue
+    link_skipped "$linkable" && continue
 
     if [ "$directory" = "home" ]; then
       target="$HOME/$(basename "$linkable")"
@@ -152,6 +144,25 @@ check_directory_symlinks() {
 
 check_directory_symlinks home
 check_directory_symlinks config
+
+# config/gost is file-linked by symlinks.sh, on arm64 Macs only (the relay's
+# LaunchAgent is the one reader).
+if running_arm64_macos; then
+  gost_target="$HOME/.config/gost/agent-ssh-relay.yml"
+  gost_display="${gost_target/#"$HOME"/\~}"
+  gost_source="$DOTFILES_DIR/config/gost/agent-ssh-relay.yml"
+  if [ -L "$gost_target" ]; then
+    if [ "$(readlink "$gost_target")" = "$gost_source" ]; then
+      check_pass "$gost_display -> linked correctly"
+    else
+      check_fail "$gost_display -> points elsewhere ($(readlink "$gost_target"))"
+    fi
+  elif [ -e "$gost_target" ]; then
+    check_fail "$gost_display -> exists but is not a symlink"
+  else
+    check_fail "$gost_display -> missing"
+  fi
+fi
 
 # --- LaunchAgent job health (macOS only, read-only) ---
 # Prints four lines: label, kind (keepalive, scheduled or once), the largest gap
