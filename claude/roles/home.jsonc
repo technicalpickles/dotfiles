@@ -222,6 +222,19 @@
           },
         ],
       },
+      // Adding a port picker to a repo that has one is denied, naming the
+      // helper to use (claude/rules/working-style.md, "Look for what already
+      // exists"). Tested by scripts/test-existing-helper-hook.sh.
+      {
+        "matcher": "Write|Edit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-existing-helper-hook",
+            "timeout": 5,
+          },
+        ],
+      },
       // codebase-memory-mcp hooks: hand-wired because `install` writes machine-specific binary paths.
       {
         "matcher": "Grep|Glob|Bash",

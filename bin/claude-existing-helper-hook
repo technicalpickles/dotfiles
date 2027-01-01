@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Claude Code PreToolUse hook (Write|Edit|Bash). Agents write a new port picker
+# where the repo already has one, though claude/rules/working-style.md says to
+# look first. So when a call adds one, this does the looking: it denies the call
+# and names the repo's own helper, file and line.
+#
+# Says nothing when the repo has no helper, when the call only keeps a picker
+# that was there, or when the text carries `own-port: <reason>`.
+#
+# Ports are the one case so far. Add another when an agent repeats it.
+#
+# Wired from claude/roles/home.jsonc. Tested by scripts/test-existing-helper-hook.sh.
+set -uo pipefail
+
+input=$(cat)
+# Runs on every Bash call, so leave before starting jq unless this can match.
+case "$input" in
+  *RANDOM* | *randint* | *randrange* | *bind* | *getsockname*) ;;
+  *) exit 0 ;;
+esac
+
+# A random number in the port range, or bind to port 0 and give the number away.
+picker='[0-9]{4,5} *\+ *\$?\(*RANDOM *%|rand(int|range)\( *[0-9]{4,5} *,|bind\(\(.*, *0 *\)\)'
+# A function named for handing out a port, where it is defined.
+helper='^[[:space:]]*(export |async |local |pub )*(def |function |func |fn |const )?_?([a-z]+_?)?(reserve|free|pick|find|allocate|unused|available)_?port[a-z_]*[[:space:]]*(\(|=[[:space:]]*(async )?\()'
+
+field() { jq -r "$1 // empty" <<< "$input" 2> /dev/null; }
+count() { grep -oE -e "$picker" | wc -l | tr -d ' '; }
+
+old=''
+file=''
+dirs=()
+if [ "$(field .tool_name)" = Bash ]; then
+  new=$(field .tool_input.command)
+  # The command can cd somewhere else first, so look in each place it goes.
+  dir=$(field .cwd)
+  [ -z "$dir" ] || dirs+=("$dir")
+  while IFS= read -r to; do
+    to=${to#[\"\']}
+    to=${to%[\"\']}
+    # shellcheck disable=SC2088 # a literal ~ from the command's text
+    case "$to" in
+      '~' | '~/'*) dir=$HOME${to#\~} ;;
+      /*) dir=$to ;;
+      *) dir=$dir/$to ;;
+    esac
+    [ ! -d "$dir" ] || dirs+=("$dir")
+  done < <(grep -oE '(^|[;&|(] *)cd +[^ ;&|)]+' <<< "$new" | sed -E 's/^.*cd +//')
+else
+  file=$(field .tool_input.file_path)
+  new=$(field '(.tool_input.content // .tool_input.new_string)')
+  old=$(field .tool_input.old_string)
+  [ -n "$old" ] || [ ! -f "$file" ] || old=$(cat "$file")
+  dir=$(dirname "$file")
+  while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do dir=$(dirname "$dir"); done
+  dirs+=("$dir")
+fi
+
+[ "$(count <<< "$new")" -gt "$(count <<< "$old")" ] || exit 0
+! grep -qE 'own-port: *[^ ]' <<< "$new" || exit 0
+
+found=''
+seen=' '
+for dir in ${dirs[@]+"${dirs[@]}"}; do
+  root=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || continue
+  [[ "$seen" != *" $root "* ]] || continue
+  seen+="$root "
+  hits=$(git -C "$root" grep -nIiE -e "$helper" -- ':!*.md' 2> /dev/null | head -5)
+  # The file being written can't be told to use itself.
+  [ -z "$file" ] || hits=$(grep -vF "$(git -C "$dir" rev-parse --show-prefix)${file##*/}:" <<< "$hits")
+  [ -z "$hits" ] || found+="$root"$'\n'"$hits"$'\n'
+done
+[ -n "$found" ] || exit 0
+
+jq -cn --arg found "$found" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: ("This adds a new way to pick a port, and the repo already has one:\n\n\($found)\nRead it and use it, or extend it. A port that should stay the same for a worktree comes from `portool` instead. If neither fits, say what it lacks in a comment next to the new code, as `own-port: <reason>`, and this call goes through.")}}'
+exit 0
