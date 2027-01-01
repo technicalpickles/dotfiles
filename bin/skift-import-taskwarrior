@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""One-shot importer: taskwarrior `task export` -> skift (steading-ai/skift v0.5.x).
+
+Usage:
+  skift-import-taskwarrior [--input FILE] [--dry-run]       summary only (default)
+  skift-import-taskwarrior [--input FILE] --plan FILE       also write the full JSON requests
+  skift-import-taskwarrior [--input FILE] --apply --address URL [--map-file FILE]
+
+Reads `task export` (or --input FILE, `-` for stdin). Never writes to taskwarrior.
+
+Mapping:
+  status      pending and waiting only; completed, deleted and recurring templates are skipped
+  project     whole project name -> skift project slug: lowercased, dots kept, each `/`, `#`
+              or whitespace char -> `-`, truncated to 100; no project -> `inbox`.
+              Slugs that two different names share are reported as project_slug_collisions.
+  tags        -> labels
+  almanac_key -> labels `almanac` (if absent) and `almanac-key:<h>`, h = first 16 hex of
+              SHA-256 of the key's UTF-8 bytes (what the almanac tracker dedupes on)
+  priority    H/M/L -> P1/P2/P3, none -> P2
+  annotations -> comments, oldest first, each prefixed with its original date
+  depends     -> blocked_by (same project, both imported); otherwise a line in the body
+  due/scheduled/wait -> one line each at the top of the body
+  provenance  an artifact with metadata {"source":"taskwarrior","uuid":...} on every node
+
+Apply sends, per project, CreateProject then one ApplyPatch (Connect JSON over HTTP).
+request_id is `tw-import-` + a hash of the request, so re-running is idempotent.
+On apply, writes a map file (taskwarrior uuid -> `slug#N`) for resolving old UUID citations.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from collections import Counter, defaultdict
+
+PRIORITY = {"H": "PRIORITY_P1", "M": "PRIORITY_P2", "L": "PRIORITY_P3"}
+DEFAULT_PRIORITY = "PRIORITY_P2"
+IMPORT_STATUSES = ("pending", "waiting")
+INBOX = "inbox"
+SLUG_MAX = 100
+SERVICE = "/skift.v1.GraphService/"
+DEFAULT_MAP_FILE = "~/.local/state/skift-import/taskwarrior-map.json"
+
+# Keys the importer maps, plus taskwarrior bookkeeping with no skift equivalent.
+MAPPED_KEYS = {
+    "uuid", "description", "status", "project", "tags", "priority",
+    "annotations", "depends", "due", "scheduled", "wait", "almanac_key",
+}
+BOOKKEEPING_KEYS = {"id", "entry", "modified", "end", "urgency", "imask", "mask"}
+
+
+def slugify(name):
+    """Skift slugs: lowercase, 1-100 chars, no `/`, `#` or whitespace. Dots are fine."""
+    return re.sub(r"[/#\s]", "-", name.lower())[:SLUG_MAX] or INBOX
+
+
+def almanac_labels(key):
+    digest = hashlib.sha256(str(key).encode("utf-8")).hexdigest()[:16]
+    return ["almanac", "almanac-key:" + digest]
+
+
+def tw_date(value):
+    """20261205T123000Z -> 2026-12-05T12:30:00Z; anything else passes through."""
+    m = re.fullmatch(r"(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z", value or "")
+    if not m:
+        return value or ""
+    return "%s-%s-%sT%s:%s:%sZ" % m.groups()
+
+
+def depends_of(task):
+    d = task.get("depends") or []
+    if isinstance(d, str):
+        d = d.split(",")
+    return [x.strip() for x in d if x.strip()]
+
+
+def plan_projects(tasks):
+    """Return (projects, report). projects: slug -> {title, nodes: [node dict]}."""
+    report = Counter()
+    for t in tasks:
+        if t.get("status") not in IMPORT_STATUSES:
+            report["skipped_status_" + str(t.get("status"))] += 1
+    imported = [t for t in tasks if t.get("status") in IMPORT_STATUSES]
+    by_uuid = {t["uuid"]: t for t in imported}
+
+    def project_of(t):
+        return slugify(t["project"]) if t.get("project") else INBOX
+
+    slug_titles = defaultdict(Counter)
+    for t in imported:
+        slug_titles[project_of(t)][t.get("project") or INBOX] += 1
+    for raws in slug_titles.values():
+        if len(raws) > 1:
+            report["project_slug_collisions"] += 1
+
+    groups = defaultdict(list)
+    for t in imported:
+        groups[project_of(t)].append(t)
+
+    projects = {}
+    for slug in sorted(groups):
+        members = sorted(groups[slug], key=lambda t: (t.get("entry", ""), t["uuid"]))
+        member_ids = {t["uuid"] for t in members}
+
+        # Same-project deps become edges; the rest go in the body.
+        edges, notes = {}, {}
+        for t in members:
+            keep, note = [], []
+            for dep in depends_of(t):
+                if dep == t["uuid"]:
+                    continue
+                if dep in member_ids:
+                    keep.append(dep)
+                elif dep in by_uuid:
+                    report["dep_other_project"] += 1
+                    note.append(("other project", dep))
+                else:
+                    report["dep_not_imported"] += 1
+                    note.append(("not imported", dep))
+            edges[t["uuid"]], notes[t["uuid"]] = keep, note
+
+        # Dependencies must be declared before they are referenced: topological order.
+        ordered, done, remaining = [], set(), list(members)
+        while remaining:
+            ready = [t for t in remaining if all(d in done for d in edges[t["uuid"]])]
+            if not ready:  # cycle (taskwarrior forbids them, but don't loop forever)
+                for t in remaining:
+                    for d in edges[t["uuid"]]:
+                        if d not in done:
+                            report["dep_cycle_broken"] += 1
+                            notes[t["uuid"]].append(("cycle", d))
+                    edges[t["uuid"]] = [d for d in edges[t["uuid"]] if d in done]
+                ready = remaining
+            for t in ready:
+                ordered.append(t)
+                done.add(t["uuid"])
+            remaining = [t for t in remaining if t["uuid"] not in done]
+
+        aliases = {t["uuid"]: "n%d" % (i + 1) for i, t in enumerate(ordered)}
+        nodes = []
+        for t in ordered:
+            for key in t:
+                if key not in MAPPED_KEYS and key not in BOOKKEEPING_KEYS:
+                    report["unmapped_field_" + key] += 1
+            nodes.append(build_node(t, aliases, edges[t["uuid"]], notes[t["uuid"]], by_uuid, report))
+        title = slug_titles[slug].most_common(1)[0][0]
+        projects[slug] = {"title": title, "nodes": nodes}
+    return projects, report
+
+
+def build_node(t, aliases, dep_uuids, dep_notes, by_uuid, report):
+    body = []
+    for field in ("due", "scheduled", "wait"):
+        if t.get(field):
+            body.append("%s: %s" % (field, tw_date(t[field])))
+    for why, dep in dep_notes:
+        other = by_uuid.get(dep)
+        label = (other or {}).get("description")
+        body.append("depends on (%s): %s%s" % (why, dep, " " + label if label else ""))
+
+    labels = list(t.get("tags") or [])
+    if t.get("almanac_key"):
+        for label in almanac_labels(t["almanac_key"]):
+            if label not in labels:
+                labels.append(label)
+        report["almanac_key_labels"] += 1
+
+    create = {"alias": aliases[t["uuid"]], "title": t["description"]}
+    if body:
+        create["body"] = "\n".join(body)
+    if dep_uuids:
+        create["blockedBy"] = [aliases[d] for d in dep_uuids]
+    if labels:
+        create["labels"] = labels
+    prio = PRIORITY.get(t.get("priority"))
+    if t.get("priority") and not prio:
+        report["unmapped_priority"] += 1
+    create["priority"] = prio or DEFAULT_PRIORITY
+
+    ops = [{"createNode": create}]
+    ops.append({"attachArtifact": {
+        "node": create["alias"],
+        "artifact": {
+            "name": "taskwarrior",
+            "description": "Imported from taskwarrior",
+            "parts": [{"text": {"text": t["uuid"], "mediaType": "text/plain"}}],
+            "metadata": {"source": "taskwarrior", "uuid": t["uuid"]},
+        },
+    }})
+    notes = sorted(t.get("annotations") or [], key=lambda a: a.get("entry", ""))
+    for a in notes:
+        ops.append({"addComment": {
+            "node": create["alias"],
+            "body": "[%s] %s" % (tw_date(a.get("entry", "")), a.get("description", "")),
+        }})
+    return {"uuid": t["uuid"], "alias": create["alias"], "ops": ops, "comments": len(notes)}
+
+
+def request_id(prefix, payload):
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+    return "tw-import-%s%s" % (prefix, digest)
+
+
+def build_requests(projects):
+    """Per project: a CreateProject request and an ApplyPatch request, plus alias->uuid."""
+    out = []
+    for slug, p in projects.items():
+        create = {"title": p["title"], "slug": slug}
+        create["requestId"] = request_id("project-", create)
+        ops = [op for n in p["nodes"] for op in n["ops"]]
+        patch = {"project": slug, "ops": ops}
+        patch["requestId"] = request_id("", patch)
+        out.append({
+            "slug": slug,
+            "createProject": create,
+            "applyPatch": patch,
+            "aliases": {n["alias"]: n["uuid"] for n in p["nodes"]},
+        })
+    return out
+
+
+def summarize(projects, report, requests, out):
+    rows = []
+    for r in requests:
+        ops = r["applyPatch"]["ops"]
+        nodes = [o["createNode"] for o in ops if "createNode" in o]
+        rows.append((
+            r["slug"], len(nodes),
+            sum(len(n.get("blockedBy", [])) for n in nodes),
+            sum(1 for o in ops if "addComment" in o),
+            len({l for n in nodes for l in n.get("labels", [])}),
+        ))
+    print("%-30s %6s %6s %9s %7s" % ("project", "nodes", "edges", "comments", "labels"), file=out)
+    for row in sorted(rows, key=lambda r: -r[1]):
+        print("%-30s %6d %6d %9d %7d" % row, file=out)
+    print("%-30s %6d %6d %9d" % ("TOTAL", sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] for r in rows)), file=out)
+    print("projects: %d" % len(rows), file=out)
+    print("\nnot mapped / skipped:", file=out)
+    if not report:
+        print("  nothing", file=out)
+    for k in sorted(report):
+        print("  %-32s %d" % (k, report[k]), file=out)
+
+
+def post(address, method, payload):
+    req = urllib.request.Request(
+        address.rstrip("/") + SERVICE + method,
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        raise SystemExit("%s failed: HTTP %d %s" % (method, e.code, e.read().decode(errors="replace")))
+    except urllib.error.URLError as e:
+        raise SystemExit("%s failed: %s" % (method, e.reason))
+
+
+def apply_requests(requests, address, map_file, out):
+    mapping = {}
+    for r in requests:
+        proj = post(address, "CreateProject", r["createProject"]).get("project", {})
+        slug = proj.get("slug") or r["slug"]
+        patch = dict(r["applyPatch"], project=slug)
+        resp = post(address, "ApplyPatch", patch)
+        for alias, ref in (resp.get("aliases") or {}).items():
+            if alias in r["aliases"]:
+                mapping[r["aliases"][alias]] = ref
+        print("applied %s: %d nodes" % (slug, len(resp.get("aliases") or {})), file=out)
+        write_map(map_file, mapping)  # after each project, so a failure keeps progress
+    return mapping
+
+
+def write_map(path, mapping):
+    path = os.path.expanduser(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    existing = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            existing = json.load(f)
+    existing.update(mapping)
+    with open(path, "w") as f:
+        json.dump(existing, f, indent=2, sort_keys=True)
+
+
+def load_tasks(path):
+    if path == "-":
+        return json.load(sys.stdin)
+    if path:
+        with open(path) as f:
+            return json.load(f)
+    res = subprocess.run(["task", "export"], capture_output=True, text=True, check=True)
+    return json.loads(res.stdout)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Import taskwarrior tasks into skift.")
+    ap.add_argument("--input", help="`task export` JSON file (default: run `task export`; - for stdin)")
+    ap.add_argument("--dry-run", action="store_true", help="print the summary only (default)")
+    ap.add_argument("--plan", help="write the full JSON requests to this file")
+    ap.add_argument("--apply", action="store_true", help="send the requests to --address")
+    ap.add_argument("--address", help="skift base URL, e.g. http://host:port")
+    ap.add_argument("--map-file", default=DEFAULT_MAP_FILE, help="uuid -> project#N map written on apply")
+    args = ap.parse_args(argv)
+    if args.apply and args.dry_run:
+        ap.error("--apply and --dry-run are mutually exclusive")
+    if args.apply and not (args.address and re.match(r"https?://", args.address)):
+        ap.error("--apply needs --address http(s)://...")
+
+    projects, report = plan_projects(load_tasks(args.input))
+    requests = build_requests(projects)
+    summarize(projects, report, requests, sys.stdout)
+    if args.plan:
+        with open(args.plan, "w") as f:
+            json.dump(requests, f, indent=2)
+        print("\nplan written: %s" % args.plan)
+    if args.apply:
+        apply_requests(requests, args.address, args.map_file, sys.stdout)
+        print("map written: %s" % os.path.expanduser(args.map_file))
+
+
+if __name__ == "__main__":
+    main()

@@ -3,7 +3,7 @@
   "model": "opus[1m]",
   "statusLine": {
     "type": "command",
-    "command": "ccstatusline",
+    "command": "cship",
     "padding": 0,
   },
   "includeCoAuthoredBy": true,
@@ -119,7 +119,7 @@
       "**Trusted cloud buckets**: None configured",
       "**Key internal services**: None configured",
       "**Internal package registry**: None configured",
-      "**Sensitive data locations & audiences**: `home/.bash_profile.d/private`, `config/fish/conf.d/fish_frozen_key_bindings.fish`, `config/fish/functions/_tide_item_private_mode.fish` (gitignored — treat as personal secrets/private material, never commit); `.beans/dotfiles-fyjp--fix-1password-allowlist-socket-gate-in-sshconfigsh.md`, `.beans/dotfiles-wswz--1password-ssh-agent-allowlist-not-installed-agent.md`, `doc/adr/0032-use-fnox-for-secrets.md`, `doc/adr/0033-1password-ssh-agent-allowlist.md` (secrets-management design docs — handle normally as tracked repo docs, but avoid pasting live secret values into them)",
+      "**Sensitive data locations & audiences**: `home/.bash_profile.d/private`, `config/fish/conf.d/fish_frozen_key_bindings.fish`, `config/fish/functions/_tide_item_private_mode.fish` (gitignored — treat as personal secrets/private material, never commit); `doc/adr/0032-use-fnox-for-secrets.md`, `doc/adr/0033-1password-ssh-agent-allowlist.md` (secrets-management design docs — handle normally as tracked repo docs, but avoid pasting live secret values into them)",
       "**Data retention / declassification**: None configured",
       "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
       "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
@@ -288,10 +288,6 @@
         // permission problem rather than our own sandbox. Confirmed via
         // `log show` kernel Sandbox denial lines (pickletown bean gt-1vxk).
         "~/.Trash",
-        // crit writes its session lock and review state under ~/.crit/sessions;
-        // without this every crit launch (tailscale or not) hits a write
-        // denial and needs dangerouslyDisableSandbox as a retry.
-        "~/.crit",
       ],
     },
   },

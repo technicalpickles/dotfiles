@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC1010 # `herdr-app do` is a subcommand, not a loop keyword
+# Usage: herdr-lab [--mods DIR]... up [--local]|down|status|shot [file]|do <command> [json]|ls|hc <args...>
+#        herdr-lab log-scan [ERE]
+#        herdr-lab check <mod dir>...
+#
+# An isolated herdr-app window and core (HERDR_LAB_MACHINES adds remote machines, default none) for
+# trying mods without touching the real window. Needs the sandbox off. Drive it with `do`, never with
+# pointer/key automation. Load failures and unknown commands reach only a toast and the lab's app.log,
+# so log-scan (exit 1 on any WARN/ERROR matching ERE) is the doctor. See the verify-herdr-behavior skill.
+set -euo pipefail
+
+root="${HERDR_LAB_DIR:-$HOME/.local/state/herdr-lab}"
+machines="${HERDR_LAB_MACHINES:-}"
+session=herdr-lab
+mod_dirs=()
+
+# hc keeps each session's state apart (~/.local/state/herdr-core/<session>/), so
+# no XDG overrides: they'd leak into lab terminals and break mise, pt and gh there.
+# The one exception is herdr-lab-core-config's ~/.config of symlinks, for a lab-only config.toml.
+export HERDR_APP_HOME="$root/app"
+export HC_SESSION="$session"
+if [ -d "$root/xdg-config" ]; then export XDG_CONFIG_HOME="$root/xdg-config"; fi
+
+while [ "${1:-}" = "--mods" ]; do
+  mod_dirs+=("$(cd "$2" && pwd)")
+  shift 2
+done
+
+# One symlink per mod, never the whole dir: shipped mods share the app home.
+link_mod() {
+  local mod="${1%/}" target="$HERDR_APP_HOME/mods/$(basename "$1")"
+  [ -f "$mod/mod.json" ] || return 0
+  if [ -L "$target" ] || [ ! -e "$target" ]; then ln -sfn "$mod" "$target"; else echo "skip $(basename "$mod"): $target is not a symlink" >&2; fi
+}
+
+link_mods_in() {
+  local dir mod
+  for dir in "$@"; do for mod in "$dir"/*/; do link_mod "$mod"; done; done
+}
+
+log_scan() {
+  local pattern="${1:-.}" lines
+  lines="$(sed $'s/\033\\[[0-9;]*m//g' "$root/app.log" 2> /dev/null | grep -E 'WARN|ERROR' | grep -E -- "$pattern" || true)"
+  [ -z "$lines" ] || {
+    printf '%s\n' "$lines"
+    return 1
+  }
+}
+
+cmd="${1:-status}"
+shift || true
+case "$cmd" in
+  up)
+    # --local: no remote machines, so a run needs no tailnet or coder login.
+    [ "${1:-}" = "--local" ] && machines=""
+    mkdir -p "$HERDR_APP_HOME/mods"
+    [ "${#mod_dirs[@]}" -eq 0 ] || link_mods_in "${mod_dirs[@]}"
+    hc server status > /dev/null 2>&1 || hc server start
+    for m in $machines; do
+      hc machine ls --json | jq -e --arg m "$m" '.machines[] | select(.name == $m)' > /dev/null \
+        || hc machine add --via "coder ssh $m" --name "$m" --session "$session" --install
+    done
+    if ! herdr-app status > /dev/null 2>&1; then
+      # Skip the first-run welcome: it's a modal that swallows overlay commands.
+      shared="$HERDR_APP_HOME/shared.json"
+      [ -s "$shared" ] || echo '{}' > "$shared"
+      jq '. + {"frame.welcomed": "finished"}' "$shared" > "$shared.tmp" && mv "$shared.tmp" "$shared"
+      nohup herdr-app > "$root/app.log" 2>&1 &
+      for _ in $(seq 1 60); do
+        herdr-app status > /dev/null 2>&1 && break
+        sleep 0.5
+      done
+    fi
+    herdr-app status | jq -c '{space, errors}'
+    ;;
+  down)
+    herdr-app do app.quit > /dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+      herdr-app status > /dev/null 2>&1 || break
+      sleep 0.5
+    done
+    hc server stop || true
+    ;;
+  status) herdr-app status ;;
+  shot) herdr-app shot "${1:-$root/shot.png}" ;;
+  do) herdr-app do "$@" ;;
+  ls) herdr-app ls ;;
+  hc) hc "$@" ;;
+  log-scan) log_scan "$@" ;;
+  check)
+    [ "$#" -gt 0 ] || {
+      sed -n 3,4p "$0" >&2
+      exit 2
+    }
+    fails=0
+    names=()
+    for dir in "$@"; do
+      name="$(basename "${dir%/}")"
+      names+=("$name")
+      if herdr-app check "${dir%/}" > /dev/null 2>&1; then echo "ok    herdr-app check $name"; else
+        echo "FAIL  herdr-app check $name"
+        fails=$((fails + 1))
+      fi
+    done
+    "$0" down > /dev/null 2>&1 || true
+    mkdir -p "$HERDR_APP_HOME/mods"
+    for dir in "$@"; do link_mod "$(cd "$dir" && pwd)"; done
+    "$0" up --local > /dev/null 2>&1 || {
+      echo "FAIL  lab up"
+      exit 1
+    }
+    for name in "${names[@]}"; do herdr-app do mod.open "$(jq -nc --arg n "$name" '{name:$n}')" > /dev/null 2>&1 || true; done
+    sleep 2
+    pattern="$(
+      IFS='|'
+      echo "${names[*]}"
+    )"
+    if scan="$(log_scan "$pattern")"; then echo "ok    app.log: no WARN or ERROR naming $pattern"; else
+      echo "FAIL  app.log:"
+      echo "$scan" | sed 's/^/        /'
+      fails=$((fails + 1))
+    fi
+    "$0" down > /dev/null 2>&1 || true
+    [ "$fails" -eq 0 ]
+    ;;
+  *)
+    sed -n 2,4p "$0" >&2
+    exit 2
+    ;;
+esac

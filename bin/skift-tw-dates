@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Carry taskwarrior due, scheduled and wait dates onto imported skift nodes (ADR 0072, decision 3).
+
+Usage:
+  skift-tw-dates [--input FILE] [--map-file FILE]            dry run: print the plan (default)
+  skift-tw-dates [--input FILE] [--map-file FILE] --apply    write it
+
+Reads `task export` (or --input FILE) and keeps pending and waiting tasks. Never writes to
+taskwarrior. For each task the map file says was imported, on a node that is still open:
+
+  due         -> label `due:YYYY-MM-DD`
+  scheduled   -> label `scheduled:YYYY-MM-DD`
+  wait        -> `skift hold --reason "until YYYY-MM-DD"` when the date is still ahead;
+                 taskwarrior's `wait:someday` (year 9999) holds with a reason that names no date.
+                 A wait already past is left alone: taskwarrior shows that task again too.
+
+Dates are taskwarrior's UTC timestamps read in the local timezone. `skift update --label`
+replaces the whole label set, so the new labels are merged into the node's current ones
+(an older `due:`/`scheduled:` label is replaced, everything else kept). A node already
+carrying the labels, or already held on its own, is skipped. Request ids derive from the
+task uuid and the change, so re-running converges.
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+
+DEFAULT_MAP_FILE = "~/.local/state/skift-import/taskwarrior-map.json"
+SOMEDAY_YEAR = 9999
+DATE_LABELS = ("due", "scheduled")
+
+
+def skift(*args):
+    out = subprocess.run(["skift", *args, "--output", "json"], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"skift {' '.join(args)}: {out.stderr.strip()}")
+    return json.loads(out.stdout) if out.stdout.strip() else {}
+
+
+def local_date(stamp):
+    utc = dt.datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+    return utc.astimezone().date()
+
+
+def load_tasks(path):
+    if path:
+        with (sys.stdin if path == "-" else open(path)) as f:
+            tasks = json.load(f)
+    else:
+        tasks = json.loads(subprocess.run(["task", "export"], capture_output=True, text=True, check=True).stdout)
+    return [t for t in tasks if t.get("status") in ("pending", "waiting")]
+
+
+def plan_node(task, ref, today):
+    """What the node needs: (labels to set or None, hold reason or None, notes)."""
+    shown = skift("node", "show", ref, "--view", "summary")["node"]
+    if shown["status"] != "open":
+        return None, None, [f"node is {shown['status']}"]
+    notes = []
+
+    current = shown.get("labels") or []
+    wanted = {kind: f"{kind}:{local_date(task[kind]).isoformat()}" for kind in DATE_LABELS if task.get(kind)}
+    labels = None
+    if wanted:
+        kept = [l for l in current if l.split(":", 1)[0] not in wanted]
+        merged = kept + sorted(wanted.values())
+        if sorted(merged) != sorted(current):
+            labels = merged
+
+    reason = None
+    if task.get("wait"):
+        wait = local_date(task["wait"])
+        if wait.year >= SOMEDAY_YEAR:
+            reason = "someday (taskwarrior wait:someday)"
+        elif wait > today:
+            reason = f"until {wait.isoformat()}"
+        else:
+            notes.append(f"wait {wait.isoformat()} already past, no hold")
+        if reason:
+            explained = skift("explain", ref)
+            if any((r.get("held") or {}).get("self") for r in explained.get("reasons") or []):
+                notes.append("already held")
+                reason = None
+    return labels, reason, notes
+
+
+def apply(task, ref, labels, reason):
+    uuid = task["uuid"]
+    if labels is not None:
+        digest = hashlib.sha256("\n".join(sorted(labels)).encode()).hexdigest()[:12]
+        args = ["update", ref, "--request-id", f"tw-dates-labels-{uuid}-{digest}"]
+        for label in labels:
+            args += ["--label", label]
+        skift(*args)
+    if reason:
+        skift("hold", ref, "--reason", reason, "--request-id", f"tw-dates-hold-{uuid}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--input", help="a `task export` JSON file, `-` for stdin (default: run `task export`)")
+    parser.add_argument("--map-file", default=DEFAULT_MAP_FILE)
+    parser.add_argument("--apply", action="store_true", help="write the plan to skift")
+    args = parser.parse_args()
+
+    with open(os.path.expanduser(args.map_file)) as f:
+        mapping = json.load(f)
+    today = dt.date.today()
+    counts = Counter()
+    for task in sorted(load_tasks(args.input), key=lambda t: mapping.get(t["uuid"], "")):
+        if not any(task.get(k) for k in ("due", "scheduled", "wait")):
+            continue
+        ref = mapping.get(task["uuid"])
+        if not ref:
+            counts["unmapped"] += 1
+            print(f"-\t{task['uuid']}\tnot in the map file")
+            continue
+        try:
+            labels, reason, notes = plan_node(task, ref, today)
+            changes = []
+            if labels is not None:
+                changes.append("labels=" + ",".join(labels))
+                counts["label"] += 1
+            if reason:
+                changes.append(f'hold "{reason}"')
+                counts["hold"] += 1
+            if not changes:
+                counts["unchanged"] += 1
+            if args.apply and changes:
+                apply(task, ref, labels, reason)
+        except Exception as e:  # report and keep going; a rerun picks it up
+            counts["failed"] += 1
+            changes, notes = [], [f"failed: {e}"]
+        print("\t".join([ref, task["uuid"], "; ".join(changes + notes) or "nothing to do"]))
+    mode = "applied" if args.apply else "dry run"
+    print(json.dumps({"mode": mode, **counts}, sort_keys=True), file=sys.stderr)
+    return 1 if counts["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Claude Code PreToolUse hook (Bash). Taskwarrior is read-only for agents
+# since the backlog moved to skift (ADR 0072). Denies any `task` invocation
+# whose words include a write subcommand; reads (export, info, list, reports,
+# _get) and `task sync` pass through with no opinion.
+#
+# Wired from claude/roles/home.jsonc with `"if": "Bash(task:*)"`.
+# Tested by scripts/test-taskwarrior-freeze-hook.sh.
+set -uo pipefail
+
+writes=" add log modify annotate denotate done delete start stop import edit undo purge append prepend duplicate config context "
+
+cmd=$(jq -r '.tool_input.command // ""' 2> /dev/null) || exit 0
+
+# Split compound commands into segments, then look only at segments whose
+# first word is `task`.
+while IFS= read -r seg; do
+  read -r -a words <<< "$seg"
+  [ "${words[0]:-}" = "task" ] || continue
+  for w in "${words[@]:1}"; do
+    case "$writes" in
+      *" $w "*)
+        jq -cn --arg verb "$w" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: ("Taskwarrior is read-only: the backlog moved to skift (dotfiles ADR 0072). `task \($verb)` writes. Use skift instead (`skift create`, `skift comment`, `skift complete`, `skift hold`). To find the skift node for a taskwarrior UUID: `skift search <uuid>`.")}}'
+        exit 0
+        ;;
+    esac
+  done
+done < <(printf '%s\n' "$cmd" | sed -E 's/(\|\||&&|;|\|)/\n/g')
+exit 0

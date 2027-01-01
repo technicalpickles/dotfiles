@@ -11,72 +11,74 @@
   // ~/.claude/plugins/known_marketplaces.json (new entries, and existing ones
   // that lack the key; an explicit false set in /plugin is left alone).
   //
+  // Every marketplace MUST carry an explicit "excludeRoles" array of
+  // DOTPICKLES_ROLE values that skip it ([] = every role), so adding one forces
+  // a decision about the claude-code-remote cloud role. scripts/test-exclude-roles.sh
+  // (in CI) fails on an omission or an unknown role.
+  //
   // Marketplace KEYS here are the local aliases we choose. They are free-choice,
   // but enabledPlugins references them as "<plugin>@<key>", so the key in
   // "marketplaces" and the suffix in a profile entry must match. The plugin names
   // come from each repo's .claude-plugin/marketplace.json "plugins[].name".
   "marketplaces": {
-    // obra/superpowers-marketplace is the umbrella that bundles superpowers,
-    // elements-of-style, superpowers-chrome, developing-for-claude-code, etc.
-    // (NOT bare obra/superpowers, which is a single-plugin marketplace.)
-    //
-    // autoUpdate is off on purpose, and superpowers is pinned to 6.4.2 (commit
-    // 8ca22dba) because 7.0.0's brainstorming skill opens every session with
-    // "if you'd rather skip the questions..." plus an open question, even when a
-    // spec or handoff already answers it (obra/superpowers#2530).
-    //
-    // "pin" is applied by claude/configure-marketplaces.sh: it writes "sha" into
-    // that plugin's source in the cloned marketplace.json and runs `claude plugin
-    // update`. It only holds while autoUpdate stays false, since a pull would
-    // collide with the edit. To release: remove "pin", then
-    // `claude plugin marketplace update superpowers-marketplace`, update the
-    // plugin again, and set autoUpdate back to true.
+    // obra/superpowers-marketplace stays for superpowers-chrome. The superpowers
+    // plugin itself is gone (ADR 0073), and so is the 6.4.2 pin that kept
+    // autoUpdate off.
     "superpowers-marketplace": {
       "repo": "obra/superpowers-marketplace",
-      "autoUpdate": false,
-      "pin": {
-        "plugin": "superpowers",
-        "sha": "8ca22dba9a94f28898bbce59f2537ff4d87c747d",
-      },
+      "autoUpdate": true,
+      "excludeRoles": ["claude-code-remote"],
     },
     "pickled-claude-plugins": {
       "repo": "technicalpickles/pickled-claude-plugins",
       "autoUpdate": true,
+      "excludeRoles": [],
     },
     // Personal marketplaces for plugins enabled by hand in /plugin. Not in any
     // profile, so cloud-project-setup.sh ignores them; they are here so a fresh
     // personal machine clones them and gets autoUpdate. "excludeRoles" skips a
     // marketplace for those roles in claudeconfig.sh (not on work machines).
-    "crit": {
-      "repo": "tomasz-tomczyk/crit",
-      "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder"],
-    },
     "claude-community": {
       "repo": "anthropics/claude-plugins-community",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder"],
+      "excludeRoles": ["work", "work-coder", "claude-code-remote"],
     },
     "devfast": {
       "repo": "devdotfast/whiteboard",
       "autoUpdate": true,
-      "excludeRoles": ["work", "work-coder"],
+      "excludeRoles": ["work", "work-coder", "claude-code-remote"],
     },
-    // pstack (michael-denyer's port of Lauren Tan's Cursor pstack). Install the
-    // plugin by hand: `/plugin install pstack@pstack-claude`.
+    // skift (steading-ai/skift): the backlog's own plugin, with the skift
+    // and epic skills, the MCP server and session hooks (ADR 0072). The
+    // plugin is in "installPlugins" below. Home role only: skift is a
+    // personal service. Not in the cloud either: there is no service to reach,
+    // and the skift repo wires its own plugin when it is the project.
+    "skift": {
+      "repo": "steading-ai/skift",
+      "autoUpdate": true,
+      "excludeRoles": [
+        "work",
+        "work-coder",
+        "container",
+        "coi-host",
+        "claude-code-remote",
+      ],
+    },
+    // pstack (michael-denyer's port of Lauren Tan's Cursor pstack). The plugin
+    // is in "installPlugins" below.
     "pstack-claude": {
       "repo": "michael-denyer/pstack-claude",
       "autoUpdate": true,
+      "excludeRoles": [],
     },
   },
 
   // Named plugin bundles. Each entry is "<plugin-name>@<marketplace-key>".
   "profiles": {
-    // Core workflows only.
-    "core": ["superpowers@superpowers-marketplace"],
+    // No plugins. Kept so a caller that names "core" doesn't hit "unknown profile".
+    "core": [],
     // General-purpose coding set (default for personal repos).
     "dev": [
-      "superpowers@superpowers-marketplace",
       "git@pickled-claude-plugins",
       "ci-cd-tools@pickled-claude-plugins",
       "dev-tools@pickled-claude-plugins",
@@ -87,10 +89,42 @@
 
   "defaultProfile": "dev",
 
+  // Plugins claude/configure-marketplaces.sh installs at user scope on every
+  // role. Install-only: never reconciles, so a plugin you disable or remove by
+  // hand stays that way. The private role overlay
+  // (~/.config/dotpickles/roles/$ROLE.jsonc) can add its own "installPlugins"
+  // and "marketplaces" for anything Gusto-internal.
+  "installPlugins": [
+    "pstack@pstack-claude",
+    // Extra pstack principles and the unresolved-caveats Stop hook. Needs pstack.
+    "picklestack@pickled-claude-plugins",
+    // CI watching: ci-wait.sh, and the Stop hook that blocks a turn ending on
+    // pending CI. claude/rules/merging.md relies on it.
+    "wait-for-it@pickled-claude-plugins",
+    // Commit, PR and worktree skills, plus the hook that keeps agents out of a
+    // shared primary checkout (off in claude/roles/claude-code-remote.jsonc).
+    "git@pickled-claude-plugins",
+    "skift@skift",
+    // Side sessions and a session-start note for the Herdr desktop app. Silent
+    // outside a Herdr terminal (no HC_TERMINAL_ID).
+    "herdr@pickled-claude-plugins",
+  ],
+
   // Plugins to disable at user scope, keyed "<plugin>@<marketplace-key>" with
   // the roles that disable them. Applied by claude/configure-marketplaces.sh
   // via `claude plugin disable`; roles not listed are left alone.
   "disabledPlugins": {
+    // No Herdr app in a cloud session, so its skill would only mislead.
+    "herdr@pickled-claude-plugins": ["claude-code-remote"],
     "github-actions@pickled-claude-plugins": ["work", "work-coder"],
+    // Retired; still-installed copies' SessionStart hook would fight pstack's.
+    "pickle-mode@pickled-claude-plugins": [
+      "home",
+      "work",
+      "work-coder",
+      "container",
+      "claude-code-remote",
+      "coi-host",
+    ],
   },
 }

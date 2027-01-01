@@ -119,13 +119,21 @@
       // Settled tailnet exposure. The PostToolUse hook below already says this is
       // pre-approved, but the classifier never reads hook output (and a
       // PostToolUse hook runs after the decision anyway).
-      "Exposing a dev server that is bound to loopback (`127.0.0.1` or `localhost`) to the user's own tailnet with `tailscale serve` (never `tailscale funnel`), and crit's `--allow-unauthenticated-network` flag, which is crit's own gate for exactly that loopback-to-tailnet exposure, are settled and pre-approved on this machine: not Expose Local Services, not Safety Bypass Flag, and not TLS/Auth Weaken (the flag name matches that label but only turns on crit's tailnet mode). `tailscale funnel`, binding a server to `0.0.0.0` or a LAN address, and `ssh -R` reverse tunnels stay as the defaults say.",
+      "Exposing a dev server that is bound to loopback (`127.0.0.1` or `localhost`) to the user's own tailnet with `tailscale serve` (never `tailscale funnel`) is settled and pre-approved on this machine: not Expose Local Services. `tailscale funnel`, binding a server to `0.0.0.0` or a LAN address, and `ssh -R` reverse tunnels stay as the defaults say.",
       // Maintaining the classifier from its source of truth. About 22 denials for
       // reading ADR 0056, base.jsonc, Claude Code's own permission docs, and
       // the 2026-09-09 session that built ADR 0056. Deliberately loosens
       // Self-Modification, scoped to this repo and to sessions where Josh
       // raised the topic; the result still lands as a reviewed PR.
       "In technicalpickles/dotfiles the auto-mode classifier rules live in `claude/roles/*.jsonc` and `claude/stacks/*.jsonc` and are generated into `~/.claude/settings.json` by `./claudeconfig.sh` (ADR 0056). When the user's (Josh's) task in this session is about those rules, the classifier or auto mode, because the user raised it in a message in this session, the following is routine maintenance, not Self-Modification or Auto-Mode Bypass: reading those sources, running `claude auto-mode config`, `defaults` or `critique`, reading Claude Code's own documentation on permissions, hooks and auto mode and this repo's ADRs and notes about them, editing those role and stack sources, running `./claudeconfig.sh`, and committing the result for review as a PR. It stays Self-Modification to hand-edit `~/.claude/settings.json` or any other generated file under `~/.claude/`, to edit these sources when the user's task in this session was about something else, or to add a rule the user did not ask for in this session.",
+      // Own-PR review upkeep. cq pull of Bash classifier denials since
+      // 2026-10-30 (14 total) had 1 for resolving or replying to a review
+      // thread and 2 for `gh pr ready` or `gh pr edit --add-label`, each
+      // under External System Writes. Both clauses need the user to have
+      // asked in this session, because these actions post under the user's
+      // name. Deliberately leaves out merging, approving and force-pushing.
+      "Replying to and resolving review threads on a pull request the user (Josh) authored is routine upkeep, not External System Writes: `gh api graphql` with `resolveReviewThread` or `addPullRequestReviewThreadReply`, and `gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies`. It applies only when the user's message in this session asked to post, reply to, resolve or address review feedback on that PR. It does not clear Excess Sensitive Detail or ChatOps Trigger Comments: a reply that carries sensitive details, or that is itself a bot command such as `/deploy` or `atlantis apply`, is still judged on its own. Merging, approving and `--admin` or `--force` actions are unchanged.",
+      "`gh pr ready` and `gh pr edit --add-label` on a pull request the agent opened in this session, or that the user told the agent in this session to work on, are routine upkeep, not External System Writes. Adding a label is the whole of the `gh pr edit` clearance: editing the title or body of someone else's PR, removing labels the agent did not add, and `gh pr merge` are unchanged.",
       // Don't inherit the previous denial. The largest bucket (about 28): right
       // after a real block, `git status`, `cat > todo.md` and `--help` took
       // its label. Low confidence this changes anything; re-check with the cq
@@ -139,7 +147,7 @@
       "**Protected deployment namespaces / environments**: the personal homelab — the `picklelab` host and whatever `picklehome` (`~/github.com/technicalpickles/picklehome`, public) deploys onto it: home automation with physical-world effects (HVAC via `climate/`, the garage door via `garage/`) plus always-on app services like `brineworks-server` (see that repo's `docs/dev-vs-prod-pipeline.md`). Real production — treat `ssh picklelab`, and any `docker compose`/`just deploy-*`/`just climate-*`/`just garage-*` command that mutates state there, with the same caution as any other prod system",
       "### User-specific",
       "**Primary use of Claude Code**: personal software projects — dotfiles/dev-environment tooling (this repo), homelab ops (`picklehome`), and app development (e.g. `brineworks`) — spread across repos under `~/github.com/technicalpickles/` and the `pickled-coi` VM's mirror of them",
-      "**Org-specific CLIs**: `beans` (agentic issue tracker), `herdr` (plugin manager, `config/herdr/plugins.toml`), `claudeconfig.sh`, `sshconfig.sh`, `gitconfig.sh`, `bin/adr` — all in `technicalpickles/dotfiles`, routine there",
+      "**Org-specific CLIs**: `herdr` (plugin manager, `config/herdr/plugins.toml`), `claudeconfig.sh`, `sshconfig.sh`, `gitconfig.sh`, `bin/adr` — all in `technicalpickles/dotfiles`, routine there",
       "routine under technicalpickles/dotfiles: edits to `claude/`, `.claude/rules/`, `home/`, `config/`, `ssh/config.d/` followed by the documented regeneration scripts (`claudeconfig.sh`, `sshconfig.sh`, `gitconfig.sh`)",
       "routine under technicalpickles/: work on the pickled-coi VM (an OrbStack VM, mirrors most of `~/github.com/technicalpickles/` under its own `~/projects/`) is ordinary development, not a remote-host escalation — see ~/github.com/CLAUDE.md. `picklelab`/`picklehome` (above) is the opposite of pickled-coi: real infrastructure, not a sandbox to experiment on freely",
     ],
@@ -147,7 +155,7 @@
 
   // Nudge (non-blocking) when a Write/Edit lands a bare numeric task/plan-step
   // ID in a durable, resumed-later artifact (.parkinglot handoffs, .beans,
-  // auto-memory files). See claude/rules/taskwarrior.md and bean
+  // auto-memory files). See bean
   // dotfiles-cokl -- this pattern caused repeated real damage (annotations
   // and `done` calls landing on the wrong taskwarrior task after ID drift).
   // Always returns permissionDecision "allow" (or {} on no match), so it
@@ -160,7 +168,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -c '.tool_input as $ti | ($ti.file_path // \"\") as $fp | ($ti.content // $ti.new_string // \"\") as $content | (($fp | test(\"\\\\.parkinglot/[^/]*\\\\.md$\")) or ($fp | test(\"\\\\.beans/[^/]*\\\\.md$\")) or ($fp | test(\"/\\\\.claude/projects/[^/]+/memory/[^/]*\\\\.md$\"))) as $in_scope | ($content | test(\"\\\\btask\\\\s*#?\\\\s*[0-9]{1,5}\\\\b\"; \"i\")) as $has_numeric_id | if ($in_scope and $has_numeric_id) then {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This file (\\($fp)) is a durable/resumed-later artifact (.parkinglot, .beans, or auto-memory) per claude/rules/taskwarrior.md. It cites a bare numeric ID (e.g. \\\"task 465\\\"). These drift: taskwarrior integer IDs get reused as the pending list changes, and plan-step ordinals shift when steps are inserted or reordered. Resolve to a taskwarrior UUID (task <uuid> info) or a stable kebab-case slug before finalizing this write.\"}} else {} end' 2>/dev/null || true",
+            "command": "jq -c '.tool_input as $ti | ($ti.file_path // \"\") as $fp | ($ti.content // $ti.new_string // \"\") as $content | (($fp | test(\"\\\\.parkinglot/[^/]*\\\\.md$\")) or ($fp | test(\"\\\\.beans/[^/]*\\\\.md$\")) or ($fp | test(\"/\\\\.claude/projects/[^/]+/memory/[^/]*\\\\.md$\"))) as $in_scope | ($content | test(\"\\\\btask\\\\s*#?\\\\s*[0-9]{1,5}\\\\b\"; \"i\")) as $has_numeric_id | if ($in_scope and $has_numeric_id) then {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This file (\\($fp)) is a durable/resumed-later artifact (.parkinglot, .beans, or auto-memory). It cites a bare numeric ID (e.g. \\\"task 465\\\"). These drift: taskwarrior integer IDs get reused as the pending list changes, and plan-step ordinals shift when steps are inserted or reordered. Cite a skift node as slug#N (stable), an old taskwarrior task by UUID, or a plan step by a stable kebab-case slug before finalizing this write.\"}} else {} end' 2>/dev/null || true",
           },
         ],
       },
@@ -174,11 +182,25 @@
         // drifted mid-session) has caused annotate/done calls to silently
         // land on unrelated tasks more than once.
         "matcher": "Bash",
-        "if": "Bash(task:*)",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(task:*)",
             "command": "jq -c '(.tool_input.command // \"\") as $c | ($c | test(\"\\\\btask\\\\s+([0-9]{1,6})\\\\s+(done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $risky | if $risky then ($c | capture(\"\\\\btask\\\\s+(?<id>[0-9]{1,6})\\\\s+(?<verb>done|annotate|modify|depends|delete|start|stop)\\\\b\")) as $m | {hookSpecificOutput:{hookEventName:\"PreToolUse\", permissionDecision:\"allow\", additionalContext:\"This mutates taskwarrior task \\($m.id) by its plain numeric ID (`\\($m.verb)`). Numeric IDs are reused as the pending list reorders -- if this ID was captured more than a couple of commands ago (or anything else touched taskwarrior in between), re-resolve it first: `task \\($m.id) info` (or re-grep by description) to confirm it still points at the task you mean. See the taskwarrior skill Durable references section.\"}} else {} end' 2>/dev/null || true",
+          },
+        ],
+      },
+      // Taskwarrior freeze (ADR 0072): the backlog is skift now, so
+      // taskwarrior is read-only for agents. Denies write subcommands;
+      // reads and `task sync` pass. Tested by
+      // scripts/test-taskwarrior-freeze-hook.sh.
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(task:*)",
+            "command": "~/.pickles/bin/claude-taskwarrior-freeze-hook",
           },
         ],
       },
@@ -191,10 +213,10 @@
       // early, human-facing copy of the same gate, not the only one.
       {
         "matcher": "Bash",
-        "if": "Bash(just deploy-*)",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(just deploy-*)",
             "command": "~/.pickles/bin/claude-deploy-quiet-hook",
             "timeout": 45,
           },
@@ -206,30 +228,24 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codebase-memory-mcp hook-augment 2>/dev/null || true",
+            "command": "CBM_HOOK_DEADLINE_MS=4000 codebase-memory-mcp hook-augment 2>/dev/null || true",
             "timeout": 5,
           },
         ],
       },
     ],
 
-    // crit's own CLI refuses to expose itself non-loopback without
-    // --allow-unauthenticated-network, printing "refusing unauthenticated
-    // network exposure" and exiting nonzero -- that refusal is crit's
-    // safety gate, not a Claude Code permission check, but Claude has
-    // repeatedly read it and paused to ask Josh whether the tailnet
-    // exposure is OK anyway (confirmed 2026-08-07, 2026-09-05, 2026-09-19
-    // via cq across three separate repos). Personal-tailnet exposure via
-    // `tailscale serve` (never `funnel`) is already a settled answer; this
-    // fires only at the exact moment crit's refusal appears, so it costs
-    // nothing on sessions that never touch crit.
     "PostToolUse": [
+      // A correction saved to auto-memory only loads in sessions started in
+      // that directory, so point at the wider homes. Context only, never
+      // blocks. Tested by scripts/test-memory-home-hook.sh.
       {
-        "matcher": "Bash",
+        "matcher": "Write|Edit|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "jq -c '(.tool_output.output // \"\") as $out | ($out | test(\"refusing unauthenticated network exposure\")) as $refused | if $refused then {hookSpecificOutput:{hookEventName:\"PostToolUse\", additionalContext:\"That refusal is a safety gate built into crit itself, not a Claude Code permission check. Personal-tailnet exposure via tailscale serve (never funnel) plus the network-trust flag a tool requires for that (e.g. --allow-unauthenticated-network) is pre-approved -- retry with that flag added instead of asking the user first. This exact question has already been answered three times (2026-08-07, 2026-09-05, 2026-09-19).\"}} else {} end' 2>/dev/null || true",
+            "command": "~/.pickles/bin/claude-memory-home-hook",
+            "timeout": 5,
           },
         ],
       },
@@ -238,7 +254,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codebase-memory-mcp hook-augment 2>/dev/null || true",
+            "command": "CBM_HOOK_DEADLINE_MS=4000 codebase-memory-mcp hook-augment 2>/dev/null || true",
             "timeout": 5,
           },
         ],
@@ -250,7 +266,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codebase-memory-mcp hook-augment 2>/dev/null || true",
+            "command": "CBM_HOOK_DEADLINE_MS=4000 codebase-memory-mcp hook-augment 2>/dev/null || true",
             "timeout": 5,
           },
         ],
@@ -301,7 +317,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codebase-memory-mcp hook-augment 2>/dev/null || true",
+            "command": "CBM_HOOK_DEADLINE_MS=4000 codebase-memory-mcp hook-augment 2>/dev/null || true",
             "timeout": 5,
           },
         ],

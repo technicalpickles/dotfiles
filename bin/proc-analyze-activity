@@ -127,6 +127,7 @@ trap cleanup EXIT
 
 # Run fs_usage and capture output
 echo "   Starting capture... (Press Ctrl+C to stop early)"
+# shellcheck disable=SC2024 # the temp file is ours; only fs_usage needs root
 sudo timeout "${DURATION}s" fs_usage -w -f filesys "$PROCESS_PATTERN" 2> /dev/null > "$TEMP_FILE" || true
 
 echo ""

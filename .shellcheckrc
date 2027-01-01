@@ -1,0 +1,5 @@
+# Sourced files live where the role puts them at install time, not where shellcheck can follow.
+disable=SC1090,SC1091
+# `local x=$(cmd)` hides cmd's exit code. None of ours check it (most end in `|| echo default`),
+# so splitting all 26 into two lines buys nothing. Revisit if one starts to.
+disable=SC2155

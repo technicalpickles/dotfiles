@@ -10,7 +10,7 @@
         <string>/bin/bash</string>
         <string>-l</string>
         <string>-c</string>
-        <string>task sync</string>
+        <string>exec ~/.pickles/bin/launchagent-run com.technicalpickles.task-sync task sync</string>
     </array>
 
     <key>StartCalendarInterval</key>

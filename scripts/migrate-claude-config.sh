@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2088 # ~ in messages is display text
 set -e
 
 # One-time migration: replace ~/.claude symlink with a real directory.

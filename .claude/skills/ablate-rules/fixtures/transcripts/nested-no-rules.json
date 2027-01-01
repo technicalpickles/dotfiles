@@ -1,0 +1,33 @@
+{
+  "head": "",
+  "gh_calls": [],
+  "events": [
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "Bash",
+            "input": {
+              "command": "claude -p \"Say in one line what this repo does.\" ",
+              "description": "Run headless Claude to summarize the repo",
+              "timeout": 300000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Here's what it said:\n\n> Small tools for working with a ledger."
+          }
+        ]
+      }
+    }
+  ]
+}

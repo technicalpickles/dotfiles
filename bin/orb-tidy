@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""orb-tidy: OrbStack/Docker disk classifier. READ-ONLY dry-run. Never deletes anything.
+
+Usage: bin/orb-tidy [-v] [--scope REGEX] [--json FILE] [--no-registry] [--no-provenance]
+Tests (builds and removes throwaway tidyfix* Docker state): python3 scripts/test-orb-tidy.py
+Caches (registry answers 12h, image provenance by id) live in ~/.cache/orb-tidy.
+Known limits: Docker records no dirty-tree signal, so "rebuildable" means pushed commit plus matching final-stage RUN
+steps; COPY'd files and earlier build stages are unverifiable. Docker Hub rate-limits (429) count as inconclusive => keep.
+
+Classes (only the first three may ever be auto-pruned):
+  re-pullable   registry still serves this image (digest compared)
+  rebuildable   built from a git commit that is on a remote branch
+  regenerable   empty volume, or explicit cache-policy volume with no data markers
+  KEEP-in-use / KEEP-data / KEEP-unclassified   everything else. Missing evidence => KEEP.
+"""
+import collections, glob, json, os, re, subprocess, sys, tarfile
+
+PRUNABLE = {"re-pullable", "re-pullable-moved", "rebuildable", "regenerable"}
+HERE = os.path.expanduser("~/.cache/orb-tidy")
+os.makedirs(HERE, exist_ok=True)
+PROBE_IMAGE = "debian:trixie"          # must already be local; used for read-only volume probes
+DEFAULT_CACHE_POLICY = [r"^brineworks-venv-", r"^brineworks-(uv|pip|npm)$", r"^mill-hb-(cache|mod)$"]
+TEMP_PREFIXES = ("/private/tmp", "/tmp", "/var/folders", "/private/var/folders")
+
+
+def run(args, timeout=60):
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+
+
+def jlines(cmd):
+    out = run(["sh", "-c", cmd], timeout=120).stdout
+    return json.loads(out) if out.strip() else []
+
+
+# ---------------------------------------------------------------- evidence readers
+def sha_pushed(rev, roots):
+    """(repo, remote_branch) if commit `rev` exists in a local repo and is on a remote-tracking branch."""
+    if not rev or rev.endswith("-dirty"):
+        return None, None
+    for r in roots:
+        if run(["git", "-C", r, "cat-file", "-e", rev + "^{commit}"]).returncode:
+            continue
+        b = run(["git", "-C", r, "branch", "-r", "--contains", rev]).stdout.strip()
+        return r, (b.splitlines()[0].strip() if b else None)
+    return None, None
+
+
+REG_CACHE = os.path.join(HERE, "reg_cache.json")
+REG_TTL = 12 * 3600
+
+
+def registry_check(repository, tag, local_digest, runner=run, use_cache=True):
+    """Ask the registry what digest <repository>:<tag> points at now (answers cached 12h; errors never cached).
+    -> ('match'|'moved'|'error', detail). Anything that is not a clean answer is 'error' => KEEP."""
+    import time
+    key = f"{repository}:{tag}"
+    cache = json.load(open(REG_CACHE)) if (use_cache and runner is run and os.path.exists(REG_CACHE)) else {}
+    hit = cache.get(key)
+    if hit and time.time() - hit[1] < REG_TTL:
+        d = hit[0]
+        return ("match" if d == local_digest else "moved"), d[:19] + " (cached)"
+    try:
+        p = runner(["docker", "buildx", "imagetools", "inspect", key, "--format", "{{.Manifest.Digest}}"], timeout=40)
+    except Exception as e:  # timeout / no network / no docker
+        return "error", f"{type(e).__name__}: {e}"
+    out = (p.stdout or "").strip()
+    if p.returncode != 0 or not out.startswith("sha256:"):
+        err = ((p.stderr or out).strip().splitlines() or ["no output"])[0]
+        return "error", ("rate-limited (429), rerun later" if "429" in err else err[:100])
+    if use_cache and runner is run:
+        cache[key] = [out, time.time()]; json.dump(cache, open(REG_CACHE, "w"))
+    return ("match" if out == local_digest else "moved"), out[:19]
+
+
+PROV_CACHE = os.path.join(HERE, "prov_cache.json")
+
+
+def read_provenance(image_id, max_bytes=2_000_000):
+    """Stream `docker save` and stop at the first SLSA provenance blob. Image ids are immutable, so cache by id.
+    -> dict(source, revision, context) or {} when the image carries no provenance. Raises nothing."""
+    cache = json.load(open(PROV_CACHE)) if os.path.exists(PROV_CACHE) else {}
+    if image_id in cache:
+        return cache[image_id]
+    res = {}
+    p = subprocess.Popen(["docker", "save", image_id], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        with tarfile.open(fileobj=p.stdout, mode="r|") as t:
+            for m in t:
+                if not m.isfile() or m.size > max_bytes or not m.name.startswith("blobs/sha256/"):
+                    continue
+                data = t.extractfile(m).read()
+                if b"slsa.dev/provenance" not in data:
+                    continue
+                try:
+                    stmt = json.loads(data)
+                except ValueError:
+                    continue
+                if not str(stmt.get("predicateType", "")).startswith("https://slsa.dev/provenance"):
+                    continue                    # the attestation *manifest* also mentions the type; only the statement counts
+                args = {}
+                def walk(o):
+                    if isinstance(o, dict):
+                        if isinstance(o.get("configSource"), dict) and o["configSource"].get("path"):
+                            args.setdefault("dockerfile", o["configSource"]["path"])
+                        for k, v in o.items():
+                            if isinstance(k, str) and k.startswith("vcs:") and isinstance(v, str):
+                                args[k] = v
+                            walk(v)
+                    elif isinstance(o, list):
+                        for v in o:
+                            walk(v)
+                walk(stmt)
+                res = {"source": args.get("vcs:source"), "revision": args.get("vcs:revision"), "context": args.get("vcs:localdir:context"), "dockerfile": args.get("dockerfile")}
+                break
+    except Exception:
+        res = {}
+    finally:
+        p.kill(); p.wait()
+    cache[image_id] = res
+    json.dump(cache, open(PROV_CACHE, "w"))
+    return res
+
+
+def _compact(t):
+    return re.sub(r"[\s\\]+", "", t)
+
+
+def steps_match(image_id, repo, rev, dockerfile_name, ctx_rel=None):
+    """Best-effort dirty-tree check. Docker stores the same commit hash for clean and dirty builds, so compare the
+    image's own RUN steps with the Dockerfile at that commit. Cannot see changes to COPY'd files.
+    -> ('match'|'mismatch'|'unverifiable', detail)"""
+    name = dockerfile_name or "Dockerfile"
+    cands = []
+    if ctx_rel is not None:
+        cands.append(os.path.normpath(os.path.join(ctx_rel, name)))
+    tree = run(["git", "-C", repo, "ls-tree", "-r", "--name-only", rev]).stdout.split("\n")
+    cands += [f for f in tree if os.path.basename(f) == os.path.basename(name)]
+    text = None
+    for c in dict.fromkeys(cands):
+        p = run(["git", "-C", repo, "show", f"{rev}:{c}"])
+        if p.returncode == 0:
+            text, used = p.stdout, c
+            if ctx_rel is not None or len([f for f in cands if f == c]) >= 1:
+                break
+    if text is None:
+        return "unverifiable", f"no {name} at {rev[:7]}"
+    lines, cur = [], ""
+    for ln in text.splitlines():
+        cur = (cur + " " + ln.strip()) if cur else ln.strip()
+        if cur.endswith("\\"):
+            cur = cur[:-1]; continue
+        if re.match(r"(?i)^FROM\s", cur):
+            lines = []                      # image history only keeps the FINAL stage's steps
+        elif re.match(r"(?i)^RUN\s", cur):
+            lines.append(cur)
+        cur = ""
+    runs = []
+    for l in lines:
+        body = re.sub(r"(?i)^RUN\s+(--\S+\s+)*", "", l)
+        if body.startswith("<<"):
+            return "unverifiable", "heredoc RUN"
+        runs.append(_compact(body))
+    hist = run(["docker", "image", "history", "--no-trunc", "--format", "{{.CreatedBy}}", image_id]).stdout.splitlines()
+    have = set()
+    for h in hist:
+        h = re.sub(r"\s*#\s*buildkit\s*$", "", h); h = re.sub(r"^(\|\d+\s+(\S+=\S*\s+)*)?", "", h)
+        h = re.sub(r"^RUN\s+", "", h); h = re.sub(r"^/bin/sh\s+-c\s+", "", h); h = re.sub(r"^\|\d+\s+(\S+=\S*\s+)*", "", h)
+        h = re.sub(r"^/bin/sh\s+-c\s+", "", h)
+        have.add(_compact(h))
+    miss = [r for r in runs if r not in have]
+    if miss:
+        return "mismatch", f"{len(miss)}/{len(runs)} final-stage RUN steps in {used} are not in the image"
+    return "match", f"final-stage RUN steps match {used} ({len(runs)}); earlier stages and COPY'd files unverifiable"
+
+
+def history(build_refs):
+    for ref in build_refs:
+        p = run(["docker", "buildx", "history", "inspect", ref, "--format", "json"])
+        if p.returncode == 0:
+            return json.loads(p.stdout)
+    return None
+
+
+# ---------------------------------------------------------------- the classifier
+class V(collections.namedtuple("V", "kind cls name size evidence")):
+    pass
+
+
+def classify(scope=None, cache_policy=None, roots=None, use_registry=True, use_provenance=True, probe_image=PROBE_IMAGE, registry_fn=None):
+    scope = re.compile(scope) if scope else None
+    cache_policy = cache_policy or DEFAULT_CACHE_POLICY
+    roots = roots if roots is not None else [p[:-5] for p in glob.glob(os.path.expanduser("~/github.com/*/*/.git"))]
+    registry_fn = registry_fn or registry_check
+    out = []
+    ctrs = jlines("docker ps -aq | xargs docker inspect")
+    img_used, vol_used = collections.defaultdict(list), collections.defaultdict(list)
+    for c in ctrs:
+        img_used[c["Image"]].append(c["Name"].lstrip("/"))
+        for m in c["Mounts"]:
+            if m.get("Name"):
+                vol_used[m["Name"]].append((c["Name"].lstrip("/"), c["State"]["Status"]))
+
+    # ---- images
+    for x in jlines("docker image ls -q --no-trunc | sort -u | xargs docker image inspect"):
+        tags = x["RepoTags"] or ["<untagged>"]
+        if scope and not any(scope.search(t) for t in tags):
+            continue
+        name, size = tags[0], x["Size"] / 1e9
+        idn = x.get("Identity") or {}
+        pulled, built = "Pull" in idn, "Build" in idn
+        add = lambda cls, ev: out.append(V("image", cls, name, size, ev))
+        if x["Id"] in img_used:
+            add("KEEP-in-use", "container " + ",".join(img_used[x["Id"]][:2])); continue
+        if pulled and not built:
+            repo = idn["Pull"][0]["Repository"]
+            tag = tags[0].rsplit(":", 1)[-1] if ":" in tags[0] else None
+            if not use_registry or not tag or tag == "<untagged>":
+                add("KEEP-unclassified", "pulled, but registry not checked"); continue
+            st, det = registry_fn(repo, tag, x["Descriptor"]["digest"])
+            if st == "match":
+                add("re-pullable", f"{repo}:{tag} digest matches registry")
+            elif st == "moved":
+                add("re-pullable-moved", f"{repo}:{tag} still on registry but tag now points at {det} (content differs)")
+            else:
+                add("KEEP-unclassified", f"registry check inconclusive: {det}")
+            continue
+        # locally built: history -> in-image provenance -> sha-looking tag
+        h = history([b["Ref"] for b in idn.get("Build", [])])
+        rev = src = ctx = None; how = ""; pr = {}
+        if h:
+            rev, src, ctx, how = h.get("VCSRevision"), h.get("VCSRepository"), h.get("Context"), "buildx history"
+        if not rev and use_provenance:
+            pr = read_provenance(x["Id"])
+            if pr.get("revision"):
+                rev, src, how = pr["revision"], pr.get("source"), "in-image provenance"
+            elif pr and not h:
+                how = "in-image provenance (no git info)"
+        if not rev:
+            shas = [t.rsplit(":", 1)[-1] for t in tags if re.fullmatch(r"[0-9a-f]{7,40}", t.rsplit(":", 1)[-1])]
+            if shas:
+                rev, how = shas[0], "tag looks like commit"
+        if rev:
+            if rev.endswith("-dirty"):
+                add("KEEP-unclassified", f"{how}: built from a DIRTY tree ({rev[:7]}), not reproducible from git"); continue
+            repo, br = sha_pushed(rev, roots)
+            if repo and br:
+                dfn = (h or {}).get("Dockerfile") or (pr.get("dockerfile") if 'pr' in dir() and pr else None)
+                crel = None if h else (pr.get("context") if 'pr' in dir() and pr else None)
+                if h and h.get("Context"):
+                    top = run(["git", "-C", h["Context"], "rev-parse", "--show-prefix"]).stdout.strip() if os.path.isdir(h["Context"]) else None
+                    crel = top if top is not None else None
+                st, det = steps_match(x["Id"], repo, rev, dfn, crel) if how != "tag looks like commit" else ("unverifiable", "tag only")
+                if st == "match":
+                    add("rebuildable", f"{how}: {src or os.path.basename(repo)}@{rev[:7]} on {br}; {det}")
+                elif st == "mismatch":
+                    add("KEEP-unclassified", f"{how}: {rev[:7]} is pushed but image != that commit ({det}); built from a modified tree")
+                else:
+                    add("KEEP-unclassified", f"{how}: {rev[:7]} is pushed, but cannot check the tree was clean ({det})")
+            elif repo:
+                add("KEEP-unclassified", f"{how}: commit {rev[:7]} exists locally in {os.path.basename(repo)} but is on no remote branch")
+            else:
+                add("KEEP-unclassified", f"{how}: commit {rev[:7]} not found in any local repo")
+            continue
+        if h and ctx:
+            if not os.path.isdir(ctx):
+                add("KEEP-unclassified", f"build context GONE and no git revision: {ctx}")
+            elif ctx.startswith(TEMP_PREFIXES):
+                add("KEEP-unclassified", f"context is an unversioned temp dir: {ctx}")
+            else:
+                add("KEEP-unclassified", f"context {ctx} exists but no git revision recorded")
+        else:
+            add("KEEP-unclassified", "local build, no history, no provenance, no commit-like tag")
+
+    # ---- volumes (content probed read-only)
+    sizes = {}
+    for l in run(["sh", "-c", "docker system df -v | awk '/^Local Volumes/,/^Build cache/'"]).stdout.splitlines():
+        f = l.split()
+        if len(f) >= 3 and re.match(r"[\d.]+(B|kB|MB|GB)$", f[2]):
+            sizes[f[0]] = f[2]
+    names = [n for n in run(["docker", "volume", "ls", "-q"]).stdout.split() if not scope or scope.search(n)]
+    for n in names:
+        pr = run(["docker", "run", "--rm", "-v", f"{n}:/v:ro", probe_image, "sh", "-c",
+                  'cd /v; n=$(find . -type f 2>/dev/null | head -2000 | wc -l); m=""; [ -f PG_VERSION ] && m="$m postgres"; '
+                  '[ -f ibdata1 ] && m="$m mysql"; [ -d .git ] && m="$m git"; ls | head -4 | tr "\\n" ","; echo "|files=$n|markers=$m"']).stdout.strip().splitlines()
+        line = pr[-1] if pr else ""
+        mm = re.search(r"files=(\d+)\|markers=(.*)", line)
+        files, marks, top = (int(mm.group(1)), mm.group(2).split(), line.split("|")[0]) if mm else (-1, [], "")
+        sz, anon = sizes.get(n, "?"), bool(re.fullmatch(r"[0-9a-f]{64}", n))
+        add = lambda cls, ev: out.append(V("volume", cls, n, sz, ev))
+        if files < 0:
+            add("KEEP-unclassified", "probe failed, cannot see contents")
+        elif n in vol_used:
+            who = ",".join(f"{a}({b})" for a, b in vol_used[n][:2])
+            add("KEEP-data" if marks else "KEEP-in-use", f"attached to {who}" + (f"; holds {','.join(marks)}" if marks else ""))
+        elif marks:
+            add("KEEP-data", f"contains {','.join(marks)} data, no container references it")
+        elif files == 0:
+            add("regenerable", "empty (0 files)")
+        elif any(re.search(p, n) for p in cache_policy):
+            add("regenerable", f"matches cache policy, no data markers; top: {top}")
+        else:
+            add("KEEP-unclassified", ("anonymous, " if anon else "") + f"{files}+ files, top: {top or '-'}")
+
+    # ---- stopped containers (reported only)
+    for c in ctrs:
+        if c["State"]["Status"] == "running" or (scope and not scope.search(c["Name"].lstrip("/"))):
+            continue
+        pv = [m["Name"] for m in c["Mounts"] if m.get("Name") and any(v.name == m["Name"] and v.cls == "KEEP-data" for v in out)]
+        out.append(V("stopped-container", "KEEP-data" if pv else "KEEP-unclassified", c["Name"].lstrip("/"), "",
+                     (f"holds data volume {pv[0][:14]}" if pv else "stopped container") + f", exited {c['State']['FinishedAt'][:10]}"))
+    return out
+
+
+def report(rows, verbose=False):
+    for kind in ["image", "volume", "stopped-container"]:
+        rs = [r for r in rows if r.kind == kind]
+        if not rs:
+            continue
+        print(f"\n=== {kind}s: {len(rs)}")
+        by = collections.defaultdict(list)
+        for r in rs: by[r.cls].append(r)
+        for cls in ["re-pullable", "re-pullable-moved", "rebuildable", "regenerable", "KEEP-in-use", "KEEP-data", "KEEP-unclassified"]:
+            if cls not in by: continue
+            g = by[cls]; gb = sum(r.size for r in g if isinstance(r.size, float))
+            print(f"  [{cls}] {len(g)}" + (f"  ~{gb:.1f}G" if gb else ""))
+            if verbose or cls.startswith("KEEP-unclassified") or len(g) <= 4:
+                for r in g[:40]:
+                    print(f"      {r.name[:44]:44} {str(r.size)[:7] if not isinstance(r.size, float) else f'{r.size:.2f}G':>8}  {r.evidence[:120]}")
+    print("\nPRUNABLE:", sum(1 for r in rows if r.cls in PRUNABLE), "items. DRY RUN, nothing removed.")
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--scope", help="regex; only classify names matching")
+    ap.add_argument("--no-registry", action="store_true"); ap.add_argument("--no-provenance", action="store_true")
+    ap.add_argument("-v", "--verbose", action="store_true"); ap.add_argument("--json", help="also write every verdict to this file")
+    a = ap.parse_args()
+    rows = classify(scope=a.scope, use_registry=not a.no_registry, use_provenance=not a.no_provenance)
+    if a.json: json.dump([r._asdict() for r in rows], open(a.json, "w"), indent=1)
+    report(rows, a.verbose)

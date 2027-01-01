@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""List dated skift work: due and scheduled labels soonest first, and holds whose date passed.
+
+Usage:
+  skift-due [--project SLUG ...] [--json]
+
+Open nodes carrying a `due:YYYY-MM-DD` or `scheduled:YYYY-MM-DD` label, soonest first, with a
+due date before today marked overdue. Then open nodes held on their own with a reason that
+names `until YYYY-MM-DD` on or before today, so the hold can be released. These are the date
+conventions of ADR 0072; skift itself has no date fields.
+
+Read only. Talks to skift through the `skift` CLI and its config.
+"""
+
+import argparse
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+
+DATE_LABEL = re.compile(r"^(due|scheduled):(\d{4}-\d{2}-\d{2})$")
+UNTIL = re.compile(r"\buntil (\d{4}-\d{2}-\d{2})\b")
+
+
+def skift(*args):
+    out = subprocess.run(["skift", *args, "--output", "json"], capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"skift {' '.join(args)}: {out.stderr.strip()}")
+    return json.loads(out.stdout) if out.stdout.strip() else {}
+
+
+def open_nodes(projects, *filters):
+    scope = [a for p in projects for a in ("--project", p)]
+    token = None
+    while True:
+        page = skift("node", "list", "--status", "open", "--page-size", "1000", *filters, *scope,
+                     *(["--page-token", token] if token else []))
+        yield from page.get("nodes") or []
+        token = page.get("next_page_token")
+        if not token:
+            return
+
+
+def dated(projects, today):
+    rows = []
+    for node in open_nodes(projects):
+        for label in node.get("labels") or []:
+            m = DATE_LABEL.match(label)
+            if not m:
+                continue
+            date = dt.date.fromisoformat(m.group(2))
+            state = "today" if date == today else ("upcoming" if date > today else
+                                                   "overdue" if m.group(1) == "due" else "past")
+            rows.append({"date": date.isoformat(), "kind": m.group(1), "state": state,
+                         "ref": node["reference"], "title": node["title"]})
+    return sorted(rows, key=lambda r: (r["date"], r["ref"]))
+
+
+def lapsed_holds(projects, today):
+    rows = []
+    for node in open_nodes(projects, "--held"):
+        for reason in skift("explain", node["reference"]).get("reasons") or []:
+            held = reason.get("held") or {}
+            m = UNTIL.search((held.get("hold") or {}).get("reason", ""))
+            if held.get("self") and m and dt.date.fromisoformat(m.group(1)) <= today:
+                rows.append({"date": m.group(1), "kind": "hold", "state": "release",
+                             "ref": node["reference"], "title": node["title"]})
+    return sorted(rows, key=lambda r: (r["date"], r["ref"]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--project", "-p", action="append", default=[], help="only this project; repeatable")
+    parser.add_argument("--json", action="store_true", help="JSON lines instead of a table")
+    args = parser.parse_args()
+
+    today = dt.date.today()
+    rows = dated(args.project, today) + lapsed_holds(args.project, today)
+    if args.json:
+        for row in rows:
+            print(json.dumps(row))
+        return
+    if not rows:
+        print("nothing dated")
+        return
+    width = max(len(r["ref"]) for r in rows)
+    for r in rows:
+        flag = {"overdue": "OVERDUE", "release": "RELEASE"}.get(r["state"], r["state"])
+        print(f"{r['date']}  {r['kind']:<9}  {flag:<8}  {r['ref']:<{width}}  {r['title'][:80]}")
+
+
+if __name__ == "__main__":
+    main()

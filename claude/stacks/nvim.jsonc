@@ -1,4 +1,5 @@
 {
+  "excludeRoles": ["claude-code-remote"],
   "permissions": {
     "allow": ["Read(~/.local/share/nvim)"],
   },

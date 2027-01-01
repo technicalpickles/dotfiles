@@ -1,0 +1,4 @@
+# Home-role-only. slacrawl archives Slack Desktop's cached messages to local
+# SQLite. bin/slacrawl-sync runs it twice a day.
+[tools]
+"github:openclaw/slacrawl" = "0.12.0"

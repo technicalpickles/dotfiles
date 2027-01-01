@@ -22,6 +22,16 @@ command_available() {
   which "$1" > /dev/null 2>&1
 }
 
+# True when the system gitconfig sets a credential helper scoped to this URL,
+# like a Coder workspace's `[credential "https://github.com"] helper = coder`
+# in /etc/gitconfig. The platform owns that host's credentials then, so
+# gitconfig.sh leaves it alone instead of resetting it to gh. Unscoped system
+# helpers don't count: Homebrew's bare `credential.helper = osxkeychain` is
+# the one the reset exists to get rid of.
+system_owns_credentials_for() {
+  git config --system --get-all "credential.$1.helper" 2> /dev/null | grep -q .
+}
+
 fzf_available() {
   command_available fzf
 }
@@ -63,22 +73,39 @@ find_targets() {
   find "$directory" -mindepth 1 -maxdepth 1
 }
 
+# Top-level entries of home/ and config/ that link_directory_contents leaves
+# alone, and the doctor's link checks with it. One list, so the two can't drift.
+# Items managed by their own installer scripts (e.g. fish.sh handles config/fish,
+# sshconfig.sh handles config/1password's role-aware agent.toml symlink).
+# config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
+# session.json, and logs in ~/.config/herdr, which must not land in the repo.
+# config/herdr-app is file-linked the same way, for the same reason.
+# config/herdr-core is file-linked likewise (templates only).
+# config/ssh holds only authorized_keys.home, which sshconfig.sh reads in place
+# (ADR 0054); nothing needs it under ~/.config.
+# config/gost is file-linked by symlinks.sh (arm64 Macs only): ~/.config/gost is
+# a real directory, and the one file in it is the relay's allowlist.
+LINK_SKIP=(config home config/fish config/1password config/herdr config/herdr-app config/herdr-core config/ssh config/gost)
+
+# link_skipped <relative path>: succeeds if the path is in LINK_SKIP.
+link_skipped() {
+  local s
+  for s in "${LINK_SKIP[@]}"; do
+    [[ "$1" = "$s" ]] && return 0
+  done
+  return 1
+}
+
 link_directory_contents() {
   local directory="$1"
-  # Items managed by their own installer scripts (e.g. fish.sh handles config/fish,
-  # sshconfig.sh handles config/1password's role-aware agent.toml symlink).
-  # config/herdr is file-linked by symlinks.sh: herdr keeps live sockets,
-  # session.json, and logs in ~/.config/herdr, which must not land in the repo.
-  local -a skip=(config home config/fish config/1password config/herdr)
+  # A cloud session gets only what something there reads (ADR 0080): mise's
+  # global config, and the ignore file home/.gitconfig.d/common points at.
+  local cloud_links=" config/mise home/.gitignore "
   for linkable in $(find_targets "${directory}"); do
-    local should_skip=false
-    for s in "${skip[@]}"; do
-      if [[ "$linkable" = "$s" ]]; then
-        should_skip=true
-        break
-      fi
-    done
-    if $should_skip; then
+    if [ "${DOTPICKLES_ROLE:-}" = "claude-code-remote" ] && [[ "$cloud_links" != *" $linkable "* ]]; then
+      continue
+    fi
+    if link_skipped "$linkable"; then
       continue
     fi
 
@@ -121,6 +148,69 @@ backup_path() {
   echo "$backup"
 }
 
+# True when a path runs through a git worktree: Claude Code's (.claude/worktrees/)
+# or a wt-managed one (.git/wt/). Links into one dangle once it is removed.
+in_worktree_path() {
+  case "$1" in
+    */.claude/worktrees/* | */.git/wt/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Wrong symlinks link() skipped, reprinted by report_skipped_links so they
+# aren't lost in a long run. A script run on its own keeps them in this array and
+# reports them from its own EXIT trap. A script that runs others (install.sh)
+# calls start_skipped_links_summary: skips go to a shared file instead, which
+# child scripts append to and only the top-level script prints, last.
+SKIPPED_LINKS=()
+
+# Make this process the one that prints the run's summary, unless an outer script already is.
+start_skipped_links_summary() {
+  [ -z "${DOTPICKLES_SKIPPED_FILE:-}" ] || return 0
+  DOTPICKLES_SKIPPED_FILE="$(mktemp)"
+  export DOTPICKLES_SKIPPED_FILE
+  trap 'report_skipped_links; rm -f "$DOTPICKLES_SKIPPED_FILE"' EXIT
+}
+
+report_skipped_links() {
+  local -a skipped_links=()
+  local skipped
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    if [ -s "$DOTPICKLES_SKIPPED_FILE" ]; then
+      while IFS= read -r skipped; do
+        skipped_links+=("$skipped")
+      done < "$DOTPICKLES_SKIPPED_FILE"
+      : > "$DOTPICKLES_SKIPPED_FILE"
+    fi
+  elif [ "${#SKIPPED_LINKS[@]}" -gt 0 ]; then
+    skipped_links=("${SKIPPED_LINKS[@]}")
+    SKIPPED_LINKS=()
+  fi
+  [ "${#skipped_links[@]}" -gt 0 ] || return 0
+  echo
+  echo "⚠️  ${#skipped_links[@]} wrong symlink(s) were skipped:"
+  for skipped in "${skipped_links[@]}"; do
+    echo "   $skipped"
+  done
+}
+
+record_skipped_link() {
+  if [ -n "${DOTPICKLES_SKIPPED_FILE:-}" ]; then
+    # The top-level script prints it; don't report from here.
+    echo "$1" >> "$DOTPICKLES_SKIPPED_FILE"
+    return 0
+  fi
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
+link() {
+  SKIPPED_LINKS+=("$1")
+  # Report at exit, unless the script already has an EXIT trap of its own to call it from.
+  [ -n "$(trap -p EXIT)" ] || trap report_skipped_links EXIT
+}
+
 link() {
   local linkable="$1"
   local target="$2"
@@ -131,11 +221,16 @@ link() {
     # Target is a symlink
     if [ "$(readlink "$target")" = "$source" ]; then
       echo "🔗 $display_target -> already linked"
+    elif in_worktree_path "$(readlink "$target")" && ! in_worktree_path "$source"; then
+      # Points into a worktree that will go away, even if it exists now.
+      echo "🔗 $display_target -> was linked into a worktree ($(readlink "$target")), linking from $linkable"
+      ln -sfn "$source" "$target"
     elif confirm "🔗 $display_target -> linked to $(readlink "$target"). Repoint to ${linkable}? [y/N]"; then
       echo "🔗 $display_target -> linking from $linkable"
-      ln -Ff -s "$source" "$target"
+      ln -sfn "$source" "$target"
     else
       echo "🔗 $display_target -> skipped (wrong symlink)"
+      record_skipped_link "$display_target -> $(readlink "$target") (wanted $linkable)"
     fi
   elif [ -e "$target" ]; then
     # Target exists as real file or directory
@@ -163,7 +258,8 @@ link() {
 # plist moved (e.g. a platform-gating move like LaunchAgents/foo.plist ->
 # LaunchAgents/arm64-macos/foo.plist). Repoint them and force launchd to
 # reload, since launchd runs an already-loaded job from memory and won't
-# notice the plist moved until the next full re-scan (reboot).
+# notice the plist moved until the next full re-scan (reboot). A plist that was
+# deleted from the repo gets its job unloaded and its link removed.
 repoint_dangling_launchagents() {
   local agents_dir="$HOME/Library/LaunchAgents"
   [ -d "$agents_dir" ] || return 0
@@ -183,8 +279,21 @@ repoint_dangling_launchagents() {
       current_repo_path="$(find "$DIR/LaunchAgents" -maxdepth 1 -name "$name" -type f)"
     fi
 
+    if [ -z "$current_repo_path" ] && running_home_role && [ -d "$DIR/LaunchAgents/home" ]; then
+      current_repo_path="$(find "$DIR/LaunchAgents/home" -maxdepth 1 -name "$name" -type f)"
+    fi
+
     if [ -z "$current_repo_path" ]; then
-      echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+      case "$(readlink "$target")" in
+        "$DIR"/LaunchAgents/* | "$(cd "$DIR" && pwd -P)"/LaunchAgents/* | "$HOME"/.pickles/LaunchAgents/*)
+          echo "🧹 $name is gone from the repo, unloading it and removing the link"
+          launchctl bootout "gui/$UID/${name%.plist}" 2> /dev/null || true
+          rm "$target"
+          ;;
+        *)
+          echo "⚠️  $target -> dangling, no applicable repo plist found (skipping)"
+          ;;
+      esac
       continue
     fi
 
@@ -233,14 +342,21 @@ op_ensure_signed_in() {
 # See ADR 0035, 0040, 0058.
 # Precedence: claude-code-remote (cloud is also a container, so it must win) ->
 # work-coder (a Coder workspace's devcontainer is also a container) ->
-# container -> work (hostname) -> home.
+# container -> ~/.config/dotpickles-role -> work (name) -> home. The name is
+# scutil's LocalHostName where scutil exists (macOS), never `hostname`: that falls
+# back to reverse DNS there, and a stale router PTR record once made a home Mac
+# "work". See doc/adr/0081.
 dotpickles_detect_role() {
   if [ -n "${DOTPICKLES_ROLE:-}" ]; then
     return
   fi
 
-  local detected_hostname
-  detected_hostname=$(hostnamectl hostname 2> /dev/null || hostname)
+  local file_role=""
+  { read -r file_role < "$HOME/.config/dotpickles-role"; } 2> /dev/null || true
+  case "$file_role" in
+    home | work | work-coder | container | claude-code-remote) ;;
+    *) file_role="" ;;
+  esac
 
   if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
     DOTPICKLES_ROLE=claude-code-remote
@@ -248,10 +364,20 @@ dotpickles_detect_role() {
     DOTPICKLES_ROLE=work-coder
   elif [ -f /.dockerenv ] || grep -q 'docker\|lxc\|containerd' /proc/1/cgroup 2> /dev/null || [ -n "${DOCKER_BUILD:-}" ]; then
     DOTPICKLES_ROLE=container
-  elif [[ "$detected_hostname" =~ ^josh-nichols- ]]; then
-    DOTPICKLES_ROLE=work
+  elif [ -n "$file_role" ]; then
+    DOTPICKLES_ROLE=$file_role
   else
-    DOTPICKLES_ROLE=home
+    local detected_hostname
+    if command -v scutil > /dev/null 2>&1; then
+      detected_hostname=$(scutil --get LocalHostName 2> /dev/null || true)
+    else
+      detected_hostname=$(hostnamectl hostname 2> /dev/null || hostname)
+    fi
+    if [[ "$detected_hostname" =~ ^josh-nichols- ]]; then
+      DOTPICKLES_ROLE=work
+    else
+      DOTPICKLES_ROLE=home
+    fi
   fi
   export DOTPICKLES_ROLE
 }
@@ -267,7 +393,7 @@ dotpickles_detect_role
 # "~/Vaults/x/**/*.md" got its "/**/" eaten as an empty /* */ block comment,
 # silently corrupting real permission values. python3 is present on both macOS
 # and Ubuntu noble, and one string-aware implementation removes the whole class
-# of "two parsers that disagree" bug. See bin/test-read-json.
+# of "two parsers that disagree" bug. See scripts/test-read-json.sh.
 read_json() {
   local file="$1"
   if ! command -v python3 > /dev/null 2>&1; then

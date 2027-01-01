@@ -42,6 +42,10 @@ set -uo pipefail
 # through AV's GPG gate, so loading the key into launchd's agent would only
 # create a second, ungated copy. Those keys are skipped, and their private
 # key file is expected to be gone (bin/retire-agent-ssh-key).
+#
+# At login this can run before AV's agent socket is up. A key with no private
+# file, on a machine where ssh is pointed at AV's socket, is retried for up to
+# 60s before it counts as missing.
 
 if [[ "$(uname)" != "Darwin" ]]; then
   echo "load-agent-ssh-keys: not macOS, nothing to do" >&2
@@ -73,11 +77,32 @@ loaded=$(ssh-add -l 2> /dev/null | awk '{print $2}')
 rc=0
 bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+av_holds() {
+  "$bin_dir/av-ssh-agent-holds-key" "$1" > /dev/null
+}
+
+ssh_uses_av() {
+  [[ "$(ssh -G git@github.com 2> /dev/null | awk '/^identityagent /{print $2; exit}')" == *automic-vault* ]]
+}
+
+# Shared by all keys, so the whole run waits at most 60s.
+av_retries=12
+
+wait_for_av() {
+  ssh_uses_av || return 1
+  while ((av_retries > 0)); do
+    sleep 5
+    ((av_retries--))
+    av_holds "$1" && return 0
+  done
+  return 1
+}
+
 for pub in "${pubs[@]}"; do
   key="${pub%.pub}"
   role="$(basename "$(dirname "$key")")"
 
-  if "$bin_dir/av-ssh-agent-holds-key" "$pub" > /dev/null; then
+  if av_holds "$pub" || { [[ ! -f "$key" ]] && wait_for_av "$pub"; }; then
     echo "load-agent-ssh-keys: $role: served by Automic Vault, not loading"
     continue
   fi

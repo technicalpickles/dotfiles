@@ -1,7 +1,5 @@
 # Claude Spend for tmux Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Display today's Claude Code spend in tmux status bar, aggregated across all projects.
 
 **Architecture:** Shell script reads Claude Code transcript files (`~/.claude/projects/**/*.jsonl`), extracts usage data for today, calculates cost using model pricing, caches results, and outputs formatted string for tmux.

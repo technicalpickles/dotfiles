@@ -1,7 +1,5 @@
 # Claudeconfig Stacks Refactor - Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Restructure Claude Code config from flat `permissions.*.json` files into `roles/` + `stacks/` directories with co-located permissions and sandbox config.
 
 **Architecture:** Role files (`roles/base.jsonc`, etc.) hold settings + base permissions + sandbox scalars. Stack files (`stacks/*.jsonc`) hold per-topic permissions + sandbox arrays (network hosts, filesystem write paths). `claudeconfig.sh` merges everything into `~/.claude/settings.json`.

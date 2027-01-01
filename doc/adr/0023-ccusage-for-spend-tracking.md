@@ -4,7 +4,7 @@ Date: 2026-02-08
 
 ## Status
 
-Accepted
+Retired 2026-12-22: the tmux spend display, its scripts and its LaunchAgent were removed.
 
 Supersedes implementation details in [ADR 17](0017-claude-spend-tmux-status.md)
 

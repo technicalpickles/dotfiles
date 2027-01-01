@@ -6,6 +6,8 @@ Date: 2026-06-28
 
 Accepted
 
+Amended by [ADR 0074](0074-bootstrap-cloud-sessions-with-install-sh.md): the cloud bootstrap is now `install.sh --yes --role claude-code-remote`, not `claudeconfig.sh` alone.
+
 ## Context
 
 The role system (`home`/`work`/`container`) assumes a macOS or local-container

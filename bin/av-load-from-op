@@ -24,7 +24,7 @@
 # Run in a terminal: 1Password and Automic Vault each ask to approve.
 #
 # Not implemented: --missing (skip keys av already has). It needs the output format
-# of `av list`, which hasn't been confirmed. See ADR 0069.
+# of `av list`, which hasn't been confirmed. See ADR 0082.
 #
 # bash 3.2 compatible (macOS /bin/bash), so no associative arrays.
 

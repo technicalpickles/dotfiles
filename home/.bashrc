@@ -1,17 +1,26 @@
 # Kept in sync with home/.zshenv and config/fish/conf.d/dotpickles-role.fish.
-# See doc/adr/0035, 0040, 0058.
+# See doc/adr/0035, 0040, 0058, 0081.
 if [[ -z "$DOTPICKLES_ROLE" ]]; then
+  _dp_file_role=""
+  { read -r _dp_file_role < "$HOME/.config/dotpickles-role"; } 2> /dev/null || true
+  case "$_dp_file_role" in
+    home | work | work-coder | container | claude-code-remote) ;;
+    *) _dp_file_role="" ;;
+  esac
   if [[ "$CLAUDE_CODE_REMOTE" == "true" ]]; then
     export DOTPICKLES_ROLE=claude-code-remote
   elif [[ "$CODER" == "true" ]]; then
     export DOTPICKLES_ROLE=work-coder
   elif [[ -f /.dockerenv ]] || grep -q 'docker\|lxc\|containerd' /proc/1/cgroup 2> /dev/null || [[ -n "$DOCKER_BUILD" ]]; then
     export DOTPICKLES_ROLE=container
-  elif [[ "$(hostname)" =~ ^josh-nichols- ]]; then
+  elif [[ -n "$_dp_file_role" ]]; then
+    export DOTPICKLES_ROLE="$_dp_file_role"
+  elif [[ "$(if command -v scutil > /dev/null 2>&1; then scutil --get LocalHostName 2> /dev/null; else hostname; fi)" =~ ^josh-nichols- ]]; then
     export DOTPICKLES_ROLE=work
   else
     export DOTPICKLES_ROLE=home
   fi
+  unset _dp_file_role
 fi
 
 # Enable the subsequent settings only in interactive sessions
@@ -42,6 +51,21 @@ if [[ -f /.dockerenv || -n "$REMOTE_CONTAINERS" || -n "$CODESPACES" ]]; then
   export STARSHIP_CTX="$DOTPICKLES_ROLE | devcontainer"
 else
   export STARSHIP_CTX="$DOTPICKLES_ROLE"
+fi
+
+# prime-agent: telemetry off on every role. On work-coder, hand it the Coder AI
+# Bridge token per call. Mirrors config/fish/conf.d/prime-agent.fish (ADR 0069).
+export PRIME_AGENT_TELEMETRY=0
+if [[ "$DOTPICKLES_ROLE" == work-coder ]]; then
+  prime-agent() {
+    local settings=/etc/claude-code/managed-settings.d/10-coder.json
+    if [[ -z "$PRIME_AGENT_CODER_AIGATEWAY_SESSION_TOKEN" && -r "$settings" ]]; then
+      PRIME_AGENT_CODER_AIGATEWAY_SESSION_TOKEN="$(jq -r '.env.ANTHROPIC_AUTH_TOKEN // empty' "$settings")" \
+        command prime-agent "$@"
+    else
+      command prime-agent "$@"
+    fi
+  }
 fi
 
 # Path to your oh-my-bash installation.

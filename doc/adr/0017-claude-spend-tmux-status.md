@@ -4,7 +4,7 @@ Date: 2026-01-21
 
 ## Status
 
-Accepted
+Retired 2026-12-22: the tmux spend display, its scripts and its LaunchAgent were removed.
 
 ## Context
 

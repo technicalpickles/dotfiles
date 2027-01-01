@@ -22,7 +22,6 @@ claude/
 │   ├── claude.jsonc       # Claude Code's own docs, plugin cache, cq
 │   ├── codebase-memory-mcp.jsonc # codebase-memory-mcp cache dir
 │   ├── colima.jsonc       # Colima container runtime
-│   ├── crit.jsonc         # crit code review tool (Tailscale remote-review pattern)
 │   ├── datadog.jsonc      # Datadog API hosts
 │   ├── docker.jsonc       # Docker container management
 │   ├── docs.jsonc         # Reference documentation sites
@@ -45,14 +44,15 @@ claude/
 │   ├── rust.jsonc         # Rust ecosystem (cargo, rustup)
 │   ├── shell.jsonc        # Shell utilities (jq, fd, grep, etc.)
 │   ├── skills.jsonc       # Skill permissions
-│   ├── taskwarrior.jsonc  # Taskwarrior
+│   ├── skift.jsonc        # skift, the backlog (ADR 0072)
+│   ├── taskwarrior.jsonc  # Taskwarrior, read-only since ADR 0072
 │   ├── xcode.jsonc        # Xcode/Swift toolchain
 │   └── xurl.jsonc         # X API (xurl / xtweet)
 ├── rules/                 # Topic-specific global instructions (symlinked per-file to ~/.claude/rules/;
 │                          #   role-scope one with a `dotpickles_role:` marker, see .claude/rules/claude-config.md)
 │   ├── commit-signing.md
 │   ├── sandbox-paths.md
-│   ├── taskwarrior.md
+│   ├── skift.md           # skift is the backlog (home role)
 │   └── worktrees.md
 ├── CLAUDE.md              # Claude Code instructions (symlinked to ~/.claude/)
 └── README.md              # This file
@@ -114,7 +114,7 @@ Stack files hold per-topic permissions and sandbox arrays (no scalars):
 }
 ```
 
-All keys are optional. A stack can have only `permissions`, only `sandbox`, or both.
+All keys are optional. A stack can have only `permissions`, only `sandbox`, or both. `excludeRoles` lists roles that skip the stack, for tools that role never has.
 
 ## How Merging Works
 
@@ -125,9 +125,10 @@ When you run `./claudeconfig.sh`:
 3. **Stacks** (`stacks/*.jsonc`, sorted alphabetically): permissions, sandbox and `autoMode` arrays concatenated
 4. **Private overlay** (`~/.config/dotpickles/roles/$ROLE.jsonc`, optional): a full role file kept outside this repo, merged last so it wins over everything above. See [Auto Mode Rules](#auto-mode-rules)
 5. **Deduplication**: permissions and sandbox arrays sorted and deduplicated. `autoMode` arrays are deduplicated but **never sorted** -- order carries meaning there
-6. **Local keys**: `enabledPlugins`, `extraKnownMarketplaces` preserved from existing `~/.claude/settings.json`
+6. **Local keys**: `enabledPlugins`, `extraKnownMarketplaces`, `pluginConfigs` (plugin options set with `claude plugin configure`) preserved from existing `~/.claude/settings.json`
 7. **Validation and write**
 8. **herdr Claude integration**: if `herdr` is on PATH, `herdr integration install claude` runs against the freshly written file, adding its `SessionStart` hook so herdr can `claude --resume` each pane after a server restart. herdr owns that entry and `~/.claude/hooks/herdr-agent-state.sh`; don't copy them into a role
+9. **Rex Claude integration**: if Rex is installed (on PATH, or the macOS app bundle), `rex skill setup --agent claude` reinstalls `~/.claude/skills/rex` and its `SessionStart` hook. Same deal as herdr: rex owns that entry, don't copy it into a role
 
 ## Common Tasks
 
@@ -321,8 +322,11 @@ into `~/.claude.json` (user scope, available in all projects). `claudeconfig.sh`
 CLI (Claude owns `~/.claude.json`'s format, so we drive the CLI instead of
 hand-editing the file).
 
-Registration is **add-if-missing** (idempotent), like marketplaces. Supported
-transports: `http` and `sse` (both url-based).
+Registration is idempotent: a missing server is added, and a registered one is
+left alone unless its url (or command + args) no longer matches the manifest, in
+which case it is removed and re-added. Headers are not compared, since they hold
+resolved secrets. Supported transports: `http`, `sse` (both url-based) and
+`stdio`.
 
 ```jsonc
 "servers": {
@@ -330,7 +334,8 @@ transports: `http` and `sse` (both url-based).
 }
 ```
 
-To change an existing server's url/transport, remove it first, then re-run:
+Changing a url or command in the manifest and re-running `./claudeconfig.sh` is
+enough. To change only headers or the transport, remove the server first:
 
 ```bash
 claude mcp remove user < name > -s && ./claudeconfig.sh

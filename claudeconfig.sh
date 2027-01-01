@@ -57,6 +57,12 @@ setup_claude_directory() {
   mkdir -p "$HOME/.claude"
   mkdir -p "$HOME/.claude/skills"
 
+  # User-level skills kept in this repo, so they load in every project's session.
+  for skill_dir in "$DIR"/claude/skills/*/; do
+    [ -f "${skill_dir}SKILL.md" ] || continue
+    link "claude/skills/$(basename "$skill_dir")" "$HOME/.claude/skills/$(basename "$skill_dir")"
+  done
+
   # Symlink CLAUDE.md (user's global instructions)
   local claude_md="$DIR/claude/CLAUDE.md"
   local claude_md_target="$HOME/.claude/CLAUDE.md"
@@ -74,6 +80,17 @@ setup_claude_directory() {
   mkdir -p "$HOME/.claude/ccline"
   link "claude/ccline/config.toml" "$HOME/.claude/ccline/config.toml"
   link "claude/ccline/models.toml" "$HOME/.claude/ccline/models.toml"
+
+  link_steading_skills
+
+  # pstack model overrides (loaded via the @ include in claude/CLAUDE.md; pstack
+  # reads its session hook setting from the same path).
+  link "claude/pstack-models.md" "$HOME/.claude/pstack-models.md"
+
+  # Home playbooks: poteto-mode applies ~/.agents/playbooks/ overlays in every
+  # repo, after its bundled playbook and before a repo's own .agents/playbooks/.
+  mkdir -p "$HOME/.agents"
+  link "agents/playbooks" "$HOME/.agents/playbooks"
 
   # Symlink rules/ (topic-specific global agent instructions, loaded like CLAUDE.md).
   # Per-file, not a single directory symlink, so a rule can opt out of roles it
@@ -101,6 +118,40 @@ setup_claude_directory() {
     ln -s "$pt_rules" "$pt_rules_link"
     echo "  ✓ pickletown rules nested at ~/.claude/rules/pickletown"
   fi
+}
+
+# Skills for driving almanac, farmhand and mill from any session, home only.
+# They live in their own repos' checkouts, so a `git pull` there updates them.
+link_steading_skills() {
+  local source name target
+  for source in \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/almanac-lead" \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/mill-lead" \
+    "$HOME/github.com/technicalpickles/brinestead/.claude/skills/review-batch" \
+    "$HOME/github.com/steading-ai/mill/plugin/mill/skills/mill"; do
+    name="$(basename "$source")"
+    target="$HOME/.claude/skills/$name"
+    if [ "$ROLE" != home ]; then
+      if [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+        rm "$target"
+        echo "  - $name skill unlinked (role '$ROLE')"
+      fi
+    elif [ ! -f "$source/SKILL.md" ]; then
+      echo "  - $name skill not found at $source, skipping"
+    elif [ -L "$target" ] && [ "$(readlink "$target")" = "$source" ]; then
+      echo "  ✓ $name skill already linked"
+    elif [ -L "$target" ] && { [ ! -e "$target" ] || [[ "$(readlink "$target")" == */skills/"$name" ]]; }; then
+      # Ours from before the source moved (or dangling): a link to a skill of the same name.
+      # The old path can still resolve, so "dangling" alone would miss a rename.
+      echo "  ✓ $name skill repointed from $(readlink "$target")"
+      ln -sfn "$source" "$target"
+    elif [ -e "$target" ] || [ -L "$target" ]; then
+      echo "  ⚠ $target points elsewhere, leaving alone"
+    else
+      ln -s "$source" "$target"
+      echo "  ✓ $name skill linked"
+    fi
+  done
 }
 
 # Symlink claude/rules/*.md into ~/.claude/rules/ individually (not as one
@@ -139,7 +190,30 @@ link_rules() {
       rm "$rules_target/$name"
     fi
   done
+
+  # Drop links to rules that no longer exist in the source (a deleted or
+  # renamed rule file), so a retired rule stops loading.
+  for file in "$rules_target"/*.md; do
+    if [ -L "$file" ] && [ ! -e "$file" ] && [[ "$(readlink "$file")" == "$rules_source/"* ]]; then
+      echo "  - $(basename "$file") -> unlinked (source removed)"
+      rm "$file"
+    fi
+  done
 }
+
+# Check every source file's sandbox block before anything is written, so a bad type or a
+# misspelled key stops the run with the file and key named. The private overlay is a role file too.
+validate_sandbox_config() {
+  local files=("$DIR"/claude/roles/*.jsonc "$DIR"/claude/stacks/*.jsonc)
+  local overlay="${XDG_CONFIG_HOME:-$HOME/.config}/dotpickles/roles/$ROLE.jsonc"
+  [ -f "$overlay" ] && files+=("$overlay")
+  if ! "$DIR/scripts/check-claude-sandbox.sh" "${files[@]}"; then
+    echo "Error: invalid sandbox config; no settings were written." >&2
+    exit 1
+  fi
+}
+
+validate_sandbox_config
 
 setup_claude_directory
 
@@ -188,7 +262,7 @@ generate_settings() {
   local temp_file="$(mktemp)"
 
   # Local-only keys preserved from existing settings across regenerations
-  local local_keys=("enabledPlugins" "extraKnownMarketplaces")
+  local local_keys=("enabledPlugins" "extraKnownMarketplaces" "pluginConfigs")
 
   # Extract local-only settings from existing file
   local local_settings="{}"
@@ -231,6 +305,10 @@ generate_settings() {
   sandbox_scalars=$(echo "$base_json" | jq '.sandbox // {} | del(.network.allowedDomains, .filesystem.allowWrite, .filesystem, .network) + (if .network then {network: (.network | del(.allowedDomains))} else {} end) | del(.network | nulls) | del(.filesystem | nulls)')
   sandbox_hosts=$(echo "$base_json" | jq '.sandbox.network.allowedDomains // []')
   sandbox_write_paths=$(echo "$base_json" | jq '.sandbox.filesystem.allowWrite // []')
+  # allowRead carves paths back out of the harness's default credential-hiding
+  # preset (~/.ssh, ~/.aws, ...). Concat-merged like allowWrite.
+  local sandbox_read_paths
+  sandbox_read_paths=$(echo "$base_json" | jq '.sandbox.filesystem.allowRead // []')
 
   # Extract auto mode classifier rules from base. These are plain-English
   # strings that Claude Code splices into the classifier's system prompt, so
@@ -264,6 +342,8 @@ generate_settings() {
     local role_settings
     role_settings=$(echo "$role_json" | jq 'del(.permissions, .sandbox, .autoMode, .requiresPrivateOverlay)')
     merged_settings=$(echo "$merged_settings" | jq --argjson role "$role_settings" '. * $role')
+    # A role sets a top-level key to null to drop what base sets (the cloud role has no statusLine).
+    merged_settings=$(echo "$merged_settings" | jq 'with_entries(select(.value != null))')
 
     # Concat permissions arrays (not deep merge, which would replace)
     merged_allow=$(echo "$merged_allow" | jq --argjson r "$(echo "$role_json" | jq '.permissions.allow // []')" '. + $r')
@@ -283,6 +363,7 @@ generate_settings() {
     # Concat sandbox arrays
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.network.allowedDomains // []')" '. + $r')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $r')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson r "$(echo "$role_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $r')
 
     # Concat auto mode rules (role appends to base, never replaces it)
     merge_auto_mode "$role_json"
@@ -297,6 +378,10 @@ generate_settings() {
     stack_name=$(basename "$stack_file" .jsonc)
     local stack_json
     stack_json=$(read_json "$stack_file")
+    if echo "$stack_json" | jq -e --arg role "$ROLE" '(.excludeRoles // []) | index($role)' > /dev/null; then
+      echo "  - Skipped $stack_name stack (excluded for $ROLE)"
+      continue
+    fi
 
     # Merge sandbox scalars from stack (stack overrides base/role; deep-merged
     # so e.g. a stack's network.allowMachLookup doesn't clobber base's
@@ -316,6 +401,7 @@ generate_settings() {
     # Concat sandbox arrays
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.network.allowedDomains // []')" '. + $s')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $s')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson s "$(echo "$stack_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $s')
 
     # Concat auto mode rules
     merge_auto_mode "$stack_json"
@@ -345,7 +431,7 @@ generate_settings() {
     overlay_json=$(read_json "$private_overlay")
 
     local overlay_settings
-    overlay_settings=$(echo "$overlay_json" | jq 'del(.permissions, .sandbox, .autoMode, .requiresPrivateOverlay, .mcpServers, .hooks)')
+    overlay_settings=$(echo "$overlay_json" | jq 'del(.permissions, .sandbox, .autoMode, .requiresPrivateOverlay, .mcpServers, .hooks, .marketplaces, .installPlugins)')
     merged_settings=$(echo "$merged_settings" | jq --argjson o "$overlay_settings" '. * $o')
 
     # Append overlay hooks per event rather than replacing the event's array
@@ -370,6 +456,7 @@ generate_settings() {
 
     sandbox_hosts=$(echo "$sandbox_hosts" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.network.allowedDomains // []')" '. + $o')
     sandbox_write_paths=$(echo "$sandbox_write_paths" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.filesystem.allowWrite // []')" '. + $o')
+    sandbox_read_paths=$(echo "$sandbox_read_paths" | jq --argjson o "$(echo "$overlay_json" | jq '.sandbox.filesystem.allowRead // []')" '. + $o')
 
     merge_auto_mode "$overlay_json"
 
@@ -392,6 +479,7 @@ generate_settings() {
   merged_deny=$(echo "$merged_deny" | jq 'unique | sort')
   sandbox_hosts=$(echo "$sandbox_hosts" | jq 'unique | sort')
   sandbox_write_paths=$(echo "$sandbox_write_paths" | jq 'unique | sort')
+  sandbox_read_paths=$(echo "$sandbox_read_paths" | jq 'unique | sort')
 
   # Auto mode arrays are ORDER-SENSITIVE. Do NOT `sort` them the way the
   # permissions and sandbox arrays above are sorted.
@@ -533,12 +621,13 @@ generate_settings() {
     --argjson sandbox_scalars "$sandbox_scalars" \
     --argjson hosts "$sandbox_hosts" \
     --argjson write_paths "$sandbox_write_paths" \
+    --argjson read_paths "$sandbox_read_paths" \
     --argjson auto_mode "$auto_mode" \
     '. + {
       permissions: ($perm_scalars + {allow: $allow, ask: $ask, deny: $deny}),
       sandbox: ($sandbox_scalars + {
         network: ($sandbox_scalars.network // {} | . + {allowedDomains: $hosts}),
-        filesystem: {allowWrite: $write_paths}
+        filesystem: ({allowWrite: $write_paths} + (if ($read_paths | length) > 0 then {allowRead: $read_paths} else {} end))
       })
     }
     + (if ($auto_mode | length) > 0 then {autoMode: $auto_mode} else {} end)')
@@ -604,6 +693,47 @@ install_herdr_claude_integration() {
 
 install_herdr_claude_integration
 
+# Rex (superlogical.com/rex) merges its SessionStart hook into settings.json, so like herdr it's
+# reinstalled every run. Outside Rex terminals on macOS the CLI is only in the app bundle.
+rex_bin() {
+  if command_available rex; then
+    command -v rex
+    return
+  fi
+  local candidate
+  for candidate in \
+    "${REX_BIN_DIR:+$REX_BIN_DIR/rex}" \
+    "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex" \
+    "/Applications/Rex Beta.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+      echo "$candidate"
+      return
+    fi
+  done
+  return 1
+}
+
+install_rex_claude_integration() {
+  local rex skill_md="$HOME/.claude/skills/rex/SKILL.md"
+  if ! rex=$(rex_bin); then
+    # The hook went away with the regenerated settings.json; the skill would linger and point at a missing CLI.
+    if grep -qs 'Installed by "rex skill setup"' "$skill_md"; then
+      rm -rf "$HOME/.claude/skills/rex"
+      echo "  → removed stale rex skill (rex not installed)"
+    fi
+    return 0
+  fi
+
+  echo "Installing Rex Claude integration..."
+  if "$rex" skill setup --agent claude > /dev/null; then
+    echo "  ✓ rex skill and session hook installed"
+  else
+    echo "  ✗ rex skill setup failed (continuing anyway)" >&2
+  fi
+}
+
+install_rex_claude_integration
+
 # Configure marketplaces (non-interactive). Lives in its own script so it can
 # run without the rest of this file (see claude/configure-marketplaces.sh).
 DOTPICKLES_ROLE="$ROLE" "$DIR/claude/configure-marketplaces.sh"
@@ -611,8 +741,10 @@ DOTPICKLES_ROLE="$ROLE" "$DIR/claude/configure-marketplaces.sh"
 # Register MCP servers into ~/.claude.json (user scope) from the shared
 # manifest. Claude owns ~/.claude.json's format, so we drive the `claude mcp`
 # CLI rather than hand-editing the file. Add-if-missing (idempotent), matching
-# configure_marketplaces. To change an existing server, remove it first
-# (`claude mcp remove <name> -s user`) and re-run.
+# configure_marketplaces, but a registered server whose url (or command + args)
+# drifted from the manifest is removed and re-added, after its replacement
+# passes validation, so a bad manifest entry never deletes a working one. To change only headers or
+# the transport, remove it first (`claude mcp remove <name> -s user`) and re-run.
 configure_mcp_servers() {
   echo "Configuring MCP servers..."
 
@@ -641,21 +773,35 @@ configure_mcp_servers() {
     return 0
   fi
 
-  local name
+  local name stale
   while IFS= read -r name; do
     if echo "$servers_json" | jq -e --arg n "$name" --arg r "$ROLE" '.[$n].excludeRoles // [] | index($r)' > /dev/null; then
       echo "  - $name (skipped for role '$ROLE')"
       continue
     fi
 
-    if claude mcp get "$name" > /dev/null 2>&1; then
-      echo "  ✓ $name (already registered)"
-      continue
-    fi
-
     local transport url
+    stale=0
     transport=$(echo "$servers_json" | jq -r --arg n "$name" '.[$n].transport // "http"')
     url=$(echo "$servers_json" | jq -r --arg n "$name" '.[$n].url // ""')
+
+    if claude mcp get "$name" > /dev/null 2>&1; then
+      # Compare the user-scope entry's endpoint (url, or command + args) to the
+      # manifest and re-register on drift, so a moved port doesn't leave a dead
+      # URL behind. Headers are not compared: they hold resolved secrets.
+      local want have
+      want=$(echo "$servers_json" | jq -r --arg n "$name" \
+        '.[$n] | if (.transport // "http") == "stdio" then ([.command] + (.args // [])) | join(" ") else (.url // "") end')
+      have=$(jq -r --arg n "$name" \
+        '.mcpServers[$n] // empty | if .type == "stdio" or (.url == null) then ([.command] + (.args // [])) | join(" ") else .url end' \
+        "$HOME/.claude.json" 2> /dev/null) || have=""
+      if [ -z "$have" ] || [ "$have" = "$want" ]; then
+        echo "  ✓ $name (already registered)"
+        continue
+      fi
+      echo "  ↻ $name changed ($have -> $want); re-registering"
+      stale=1
+    fi
 
     case "$transport" in
       http | sse)
@@ -682,6 +828,12 @@ configure_mcp_servers() {
           echo "  ✗ $name: header needs \$$unset_var, which is not set; skipping" >&2
           continue
         fi
+        if [ "$stale" = 1 ]; then
+          claude mcp remove "$name" -s user > /dev/null 2>&1 || {
+            echo "  ✗ $name: could not remove stale entry; leaving it" >&2
+            continue
+          }
+        fi
         echo "  + Registering $name ($transport -> $url)..."
         if claude mcp add --transport "$transport" "$name" "$url" "${header_args[@]}" --scope user > /dev/null 2>&1; then
           echo "    ✓ Added to user config"
@@ -701,6 +853,12 @@ configure_mcp_servers() {
         while IFS= read -r arg; do
           args+=("$arg")
         done < <(echo "$servers_json" | jq -r --arg n "$name" '.[$n].args // [] | .[]')
+        if [ "$stale" = 1 ]; then
+          claude mcp remove "$name" -s user > /dev/null 2>&1 || {
+            echo "  ✗ $name: could not remove stale entry; leaving it" >&2
+            continue
+          }
+        fi
         echo "  + Registering $name (stdio -> $command${args[*]:+ ${args[*]}})..."
         if claude mcp add --scope user "$name" -- "$command" "${args[@]}" > /dev/null 2>&1; then
           echo "    ✓ Added to user config"

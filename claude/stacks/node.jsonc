@@ -19,7 +19,6 @@
       "Bash(npm test:*)",
       "Bash(npm version:*)",
       "Bash(npx prettier:*)",
-      "Bash(npx tsc:*)",
       "Bash(npx:*)",
       "Bash(yarn add:*)",
       "Bash(yarn build:*)",
@@ -31,6 +30,10 @@
       "Bash(yarn:*)",
       "WebFetch(domain:registry.npmjs.org)",
     ],
+    // Bare tsc falls through to the image's global TypeScript when node_modules is
+    // missing. Use `npm run typecheck`, which goes through bin/local-bin (ADR 0078).
+    // Deny beats the broad Bash(npx:*) allow above.
+    "deny": ["Bash(npx tsc:*)", "Bash(tsc:*)"],
   },
 
   // source: agent-safehouse

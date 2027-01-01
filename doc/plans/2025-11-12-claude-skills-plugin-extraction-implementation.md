@@ -1,7 +1,5 @@
 # Claude Skills Plugin Extraction Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Extract Claude Code skills from dotfiles repository into a standalone plugin repository with automated installation.
 
 **Architecture:** Create new `technicalpickles` plugin repository following Claude Code plugin structure, copy all skills from dotfiles, update dotfiles install.sh to auto-clone and symlink the plugin, validate on multiple machines, then clean up old skill symlinks.

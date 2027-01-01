@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034 # sourced by bin/safe, which reads these variables
 # Work-role hook, sourced by bin/safe after the tool's own (ADR 0064). Append to
 # SAFE_TOOL_ENV, don't assign it.
 
