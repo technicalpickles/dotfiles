@@ -9,7 +9,9 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/bin" "$tmp/home"
-printf '#!/bin/sh\ncat > /dev/null\necho "$@" >> "%s/calls"\n' "$tmp" > "$tmp/bin/npx"
+# Like the real one, it installs each skill named with -s under $HOME/.agents/skills.
+install='while [ $# -gt 0 ]; do [ "$1" = -s ] && mkdir -p "$HOME/.agents/skills/$2"; shift; done'
+printf '#!/bin/sh\ncat > /dev/null\necho "$@" >> "%s/calls"\n%s\n' "$tmp" "$install" > "$tmp/bin/npx"
 chmod +x "$tmp/bin/npx"
 
 cd "$root"
@@ -56,7 +58,7 @@ cat > "$repo/agents/.skill-lock.json" << 'JSON'
 }}
 JSON
 printf 'add a/one \nadd https://git.example/c/three.git \n' > "$tmp/fail-list"
-printf '#!/bin/sh\ncat > /dev/null\necho "$@" >> "%s/fail-calls"\necho "$*" | grep -qF -f "%s/fail-list" && exit 1\nexit 0\n' "$tmp" "$tmp" > "$tmp/bin/npx"
+printf '#!/bin/sh\ncat > /dev/null\necho "$@" >> "%s/fail-calls"\necho "$*" | grep -qF -f "%s/fail-list" && exit 1\n%s\n' "$tmp" "$tmp" "$install" > "$tmp/bin/npx"
 
 status=0
 (cd "$repo" && HOME="$tmp/fail-home" PATH="$tmp/bin:$PATH" DOTPICKLES_ROLE=claude-code-remote ./skills.sh) > "$tmp/fail-out" 2>&1 || status=$?
@@ -87,3 +89,35 @@ for src in b/two https://git.example/d/four.git; do
   }
 done
 echo "ok: failing sources named, the rest still tried, exit $status"
+
+# A source can exit 0 while skipping a skill that no longer exists upstream. The missing skill
+# must be named and the exit non-zero, without blaming the source or the skills that installed.
+mkdir -p "$tmp/gone-repo/agents" "$tmp/gone-home"
+cp skills.sh functions.sh "$tmp/gone-repo/"
+cat > "$tmp/gone-repo/agents/.skill-lock.json" << 'JSON'
+{"skills": {
+  "kept": {"source": "a/pair", "sourceType": "github"},
+  "gone": {"source": "a/pair", "sourceType": "github"}
+}}
+JSON
+printf '#!/bin/sh\ncat > /dev/null\nwhile [ $# -gt 0 ]; do [ "$1" = -s ] && [ "$2" != gone ] && mkdir -p "$HOME/.agents/skills/$2"; shift; done\nexit 0\n' > "$tmp/bin/npx"
+
+status=0
+(cd "$tmp/gone-repo" && HOME="$tmp/gone-home" PATH="$tmp/bin:$PATH" DOTPICKLES_ROLE=claude-code-remote ./skills.sh) > "$tmp/gone-out" 2>&1 || status=$?
+
+[ "$status" != 0 ] || {
+  cat "$tmp/gone-out"
+  echo "FAIL: skills.sh exited 0 with a skill missing"
+  exit 1
+}
+grep -qx "    gone" "$tmp/gone-out" || {
+  cat "$tmp/gone-out"
+  echo "FAIL: missing skill not named"
+  exit 1
+}
+! grep -qE "^    (kept|a/pair)" "$tmp/gone-out" || {
+  cat "$tmp/gone-out"
+  echo "FAIL: installed skill or its source named as a problem"
+  exit 1
+}
+echo "ok: skill missing upstream named, exit $status"
