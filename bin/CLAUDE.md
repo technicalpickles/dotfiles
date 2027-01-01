@@ -6,7 +6,7 @@ Scripts and utilities, most used by other scripts, hooks and LaunchAgents. This 
 
 - `bin/local-bin`: runs a devDependency (`tsc`, `prettier`) from `node_modules`, running `npm ci` first when it is missing. The one way to call them: a bare `tsc` resolves to a global copy of another version. `npm run typecheck` and `bin/prettier` go through it
 - `bin/prettier`: this repo's prettier (via `bin/local-bin`) with its ignore and config paths
-- `bin/adr`: adr-tools wrapper, `bin/adr new "title"` only. `list` and `update` are refused: adr-tools crashes on both, and `update` renames ADR files first. Use `ls doc/adr`
+- `bin/adr`: `bin/adr new "title"` only; writes the next ADR and one README index line in the `doc/adr/CLAUDE.md` format (adr-tools wrote its own). `list` and `update` are refused; use `ls doc/adr`
 - `bin/shell`: shell-related helper
 - `bin/renovate`: Renovate CLI under Node 24 via `mise exec`, since Renovate 44 needs `^24.11` and mise otherwise uses the cwd's node pin (this repo pins 22). `bin/renovate-config-validator` is a symlink to it
 - `bin/qmd`: qmd semantic-search CLI under a pinned Node via `mise exec`; works under launchd. Used by the qmd-refresh and qmd-mcp LaunchAgents (the MCP server is `http://localhost:18181/mcp`)
