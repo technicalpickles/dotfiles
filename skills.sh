@@ -79,10 +79,25 @@ while read -r group; do
   GIT_LFS_SKIP_SMUDGE=1 npx -y skills add "$url" $skill_flags -g -y < /dev/null || failed+=("$url")
 done <<< "$git_groups"
 
+# `skills add` exits 0 when some of the named skills no longer exist upstream, so check what is
+# actually installed. Skills from a source already in `failed` are covered by that report.
+missing=()
+while IFS=$'\t' read -r name origin; do
+  [ -n "$name" ] || continue
+  [[ " ${failed[*]} " == *" $origin "* ]] && continue
+  [ -e "$HOME/.agents/skills/$name" ] || missing+=("$name")
+done < <(jq -r '.skills | to_entries[] | [.key, (if .value.sourceType == "git" then .value.sourceUrl else .value.source end)] | @tsv' "$LOCK_FILE")
+
 echo
 
 if [ "${#failed[@]}" -gt 0 ]; then
   echo "  ⚠ ${#failed[@]} skill sources failed to install:"
   printf '    %s\n' "${failed[@]}"
+fi
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "  ⚠ ${#missing[@]} locked skills were not installed:"
+  printf '    %s\n' "${missing[@]}"
+fi
+if [ "${#failed[@]}" -gt 0 ] || [ "${#missing[@]}" -gt 0 ]; then
   exit 1
 fi
