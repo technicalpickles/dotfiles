@@ -1,18 +1,79 @@
 #!/usr/bin/env bash
-# Run adr-tools from node_modules. Only `new` is supported: adr-tools 2.0.4 (its last release)
-# crashes on `list` (TypeError in its status parser) and `update` renames ADR files to match
-# their titles before crashing on the title of ADR 24, so both are refused here.
+# Create the next ADR in the format doc/adr/CLAUDE.md describes. Only `new` is supported.
+# adr-tools 2.0.4 (its last release) writes its own template, rewrites every line of the README
+# index as `* [..]`, crashes on `list` (TypeError in its status parser), and `update` renames ADR
+# files to match their titles before crashing on the title of ADR 24. So `new` is done here and
+# the other two are refused.
+# Usage: bin/adr new "title"
 set -euo pipefail
 
 case "${1:-}" in
+  new) ;;
   list)
-    echo "adr: list is not supported (adr-tools crashes on it); use: ls doc/adr" >&2
+    echo "adr: list is not supported; use: ls doc/adr" >&2
     exit 1
     ;;
   update)
-    echo "adr: update is not supported (adr-tools renames ADR files to match their titles, then crashes)" >&2
+    echo "adr: update is not supported (adr-tools renamed ADR files to match their titles, then crashed)" >&2
+    exit 1
+    ;;
+  *)
+    echo 'usage: bin/adr new "title"' >&2
     exit 1
     ;;
 esac
 
-exec "$(dirname "${BASH_SOURCE[0]}")/local-bin" adr-tools "$@"
+title="${2:-}"
+if [ -z "$title" ] || [ "$#" -ne 2 ]; then
+  echo 'usage: bin/adr new "title"' >&2
+  exit 1
+fi
+
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/doc/adr"
+slug="$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+if [ -z "$slug" ]; then
+  echo "adr: title has no letters or digits" >&2
+  exit 1
+fi
+
+# Number from the files, not the README: the sequence has gaps (no 0053).
+last="$(cd "$dir" && ls [0-9][0-9][0-9][0-9]-*.md | tail -1 | cut -c1-4)"
+num=$((10#$last + 1))
+padded="$(printf '%04d' "$num")"
+file="$padded-$slug.md"
+
+cat > "$dir/$file" << TEMPLATE
+# $num. $title
+
+Date: $(date +%Y-%m-%d)
+
+## Status
+
+Accepted
+
+## Context
+
+What is the issue that we're seeing that is motivating this decision?
+
+## Decision
+
+What is the change that we're proposing and/or doing?
+
+## Consequences
+
+### Positive
+
+- Benefit
+
+### Negative
+
+- Drawback
+TEMPLATE
+
+# Append one index line, keeping the others as they are.
+if [ -n "$(tail -c 1 "$dir/README.md")" ]; then
+  echo >> "$dir/README.md"
+fi
+echo "- [$num. $slug]($file)" >> "$dir/README.md"
+
+echo "doc/adr/$file"

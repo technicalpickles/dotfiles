@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# bin/adr wraps adr-tools, which crashes on `list` and renames files before crashing on `update`.
-# Those two must be refused without touching doc/adr; `new` must still number the next ADR and
-# keep the README index. minimatch 3.1.4 once broke `new` and nothing noticed.
+# bin/adr replaces adr-tools, which crashes on `list` and renames files before crashing on `update`.
+# Those two must be refused without touching doc/adr; `new` must number the next ADR, add one
+# line to the README index in this repo's format, and write the doc/adr/CLAUDE.md template.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-cp -R "$root/bin" "$root/package.json" "$root/package-lock.json" "$tmp/"
+cp -R "$root/bin" "$tmp/"
 mkdir -p "$tmp/doc"
 cp -R "$root/doc/adr" "$tmp/doc/adr"
 ln -s doc "$tmp/docs"
@@ -32,8 +32,10 @@ done
   exit 1
 }
 
+cp doc/adr/README.md "$tmp/readme.before"
 last="$(cd doc/adr && ls [0-9]*.md | tail -1 | cut -c1-4)"
-want="$(printf '%04d' $((10#$last + 1)))"
+num=$((10#$last + 1))
+want="$(printf '%04d' "$num")"
 bin/adr new "Probe thing" > "$tmp/out" 2>&1 || {
   cat "$tmp/out"
   echo "FAIL: bin/adr new failed"
@@ -45,12 +47,32 @@ bin/adr new "Probe thing" > "$tmp/out" 2>&1 || {
   echo "FAIL: expected doc/adr/$want-probe-thing.md"
   exit 1
 }
-grep -q "$want-probe-thing.md" doc/adr/README.md || {
-  echo "FAIL: README index has no entry for the new ADR"
+
+# The index gains exactly one line, in this repo's form, and the rest is byte for byte as it was.
+{
+  cat "$tmp/readme.before"
+  echo "- [$num. probe-thing]($want-probe-thing.md)"
+} > "$tmp/readme.want"
+cmp -s "$tmp/readme.want" doc/adr/README.md || {
+  diff "$tmp/readme.before" doc/adr/README.md || true
+  echo "FAIL: README index should differ by exactly one added '- [N. slug](file)' line, newline kept"
   exit 1
 }
-grep -q "0001-record-architecture-decisions.md" doc/adr/README.md || {
-  echo "FAIL: README index lost the existing entries"
+
+# The new file follows doc/adr/CLAUDE.md.
+new="doc/adr/$want-probe-thing.md"
+[ "$(head -1 "$new")" = "# $num. Probe thing" ] || {
+  echo "FAIL: $new should start with '# $num. Probe thing'"
   exit 1
 }
-echo "ok: list and update refused, new made $want and kept the README index"
+grep -q "^Date: $(date +%Y-%m-%d)$" "$new" || {
+  echo "FAIL: $new has no Date line for today"
+  exit 1
+}
+for heading in "## Status" "## Context" "## Decision" "## Consequences" "### Positive" "### Negative"; do
+  grep -qx "$heading" "$new" || {
+    echo "FAIL: $new has no '$heading' section"
+    exit 1
+  }
+done
+echo "ok: list and update refused, new made $want with one index line and the CLAUDE.md format"
