@@ -52,15 +52,22 @@ role_of() {
   local bin=bash
   case "$shell" in zsh | fish) bin="$shell" ;; esac
   bin="$(command -v "$bin")"
-  # A Mac's own scutil is in /usr/sbin, so "linux" gets a PATH without it.
-  local path="$tmp/$platform:$PATH"
-  [ "$platform" = linux ] && path="$tmp/linux:/usr/bin:/bin"
+  # A Mac's own scutil is in /usr/sbin, so the PATH without scutil leaves it off, and
+  # DOTPICKLES_SCUTIL (the fallback path) points at the stub, or at nothing for "linux".
+  local path="$tmp/$platform:$PATH" scutil_fallback=/nonexistent/scutil
+  case "$platform" in
+    linux) path="$tmp/linux:/usr/bin:/bin" ;;
+    macnopath)
+      path="$tmp/linux:/usr/bin:/bin"
+      scutil_fallback="$tmp/mac/scutil"
+      ;;
+  esac
   local args=(-c "$cmd")
   [ "$shell" = fish ] && args=(--no-config -c "$cmd")
   (
     cd "$root" || exit 1
     env -u DOTPICKLES_ROLE -u CODER -u CLAUDE_CODE_REMOTE -u DOCKER_BUILD \
-      HOME="$home" PATH="$path" "$@" "$bin" "${args[@]}" 2> /dev/null | tail -n 1
+      HOME="$home" PATH="$path" DOTPICKLES_SCUTIL="$scutil_fallback" "$@" "$bin" "${args[@]}" 2> /dev/null | tail -n 1
   )
 }
 
@@ -94,6 +101,10 @@ old=STUB_HOSTNAME=josh-nichols-OLD.localdomain
 expect home - mac "$old" STUB_LOCALHOSTNAME=MacBook-Air
 expect work - mac "$old" STUB_LOCALHOSTNAME=josh-nichols-ABC
 expect home - mac STUB_HOSTNAME=josh-nichols-X STUB_LOCALHOSTNAME=
+# scutil is still used when /usr/sbin isn't on PATH (LaunchAgents), never `hostname`.
+expect home - macnopath "$old" STUB_LOCALHOSTNAME=MacBook-Air
+expect work - macnopath STUB_HOSTNAME=x STUB_LOCALHOSTNAME=josh-nichols-ABC
+expect home home macnopath "$old" STUB_LOCALHOSTNAME=josh-nichols-ABC
 # With no scutil the name is `hostname`.
 expect work - linux "$old"
 expect home - linux STUB_HOSTNAME=devbox

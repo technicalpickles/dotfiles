@@ -343,7 +343,8 @@ op_ensure_signed_in() {
 # Precedence: claude-code-remote (cloud is also a container, so it must win) ->
 # work-coder (a Coder workspace's devcontainer is also a container) ->
 # container -> ~/.config/dotpickles-role -> work (name) -> home. The name is
-# scutil's LocalHostName where scutil exists (macOS), never `hostname`: that falls
+# scutil's LocalHostName where scutil exists (macOS; /usr/sbin/scutil even when
+# /usr/sbin isn't on PATH), never `hostname`: that falls
 # back to reverse DNS there, and a stale router PTR record once made a home Mac
 # "work". See doc/adr/0081.
 dotpickles_detect_role() {
@@ -370,6 +371,9 @@ dotpickles_detect_role() {
     local detected_hostname
     if command -v scutil > /dev/null 2>&1; then
       detected_hostname=$(scutil --get LocalHostName 2> /dev/null || true)
+    elif [ -x "${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" ]; then
+      # A Mac whose PATH lacks /usr/sbin (LaunchAgents) still has scutil there.
+      detected_hostname=$("${DOTPICKLES_SCUTIL:-/usr/sbin/scutil}" --get LocalHostName 2> /dev/null || true)
     else
       detected_hostname=$(hostnamectl hostname 2> /dev/null || hostname)
     fi

@@ -16,9 +16,9 @@ An explicit setting wins, and the name is only a fallback.
 
 - `~/.config/dotpickles-role` holds the role on one line. A missing, empty or unknown value is ignored without output, because these files run in every shell. The known values are the detected roles: `home`, `work`, `work-coder`, `container`, `claude-code-remote`.
 - Order: `claude-code-remote`, `work-coder`, `container` (all from the environment, as before), then the file, then the name check, then `home`. How each place treats a `DOTPICKLES_ROLE` that is already set is unchanged.
-- The name check no longer trusts reverse DNS. Where `scutil` exists (macOS) it reads `scutil --get LocalHostName`; elsewhere it reads what it did before (`hostnamectl hostname`, then `hostname`, in `functions.sh`; `hostname` in the shells).
+- The name check no longer trusts reverse DNS. Where `scutil` exists (macOS; on `PATH`, or else at `/usr/sbin/scutil`, since LaunchAgents run without `/usr/sbin` on `PATH`) it reads `scutil --get LocalHostName`; elsewhere it reads what it did before (`hostnamectl hostname`, then `hostname`, in `functions.sh`; `hostname` in the shells).
 - `install.sh --role home` and `--role work` write the file. Without `--role`, or with any other value, nothing is written.
-- `scripts/test-dotpickles-role.sh` runs all four places against stub `hostname` and `scutil` in a temporary home.
+- `scripts/test-dotpickles-role.sh` runs all four places against stub `hostname` and `scutil` in a temporary home. `DOTPICKLES_SCUTIL` overrides the `/usr/sbin/scutil` fallback path; the test uses it to stand in for a Mac without `/usr/sbin` on `PATH`, and for Linux.
 
 The file is read with the shell's own `read`, and `scutil` runs only when the file didn't settle it, so a shell start costs no extra process when the file is there and one when it isn't, the same as `hostname` did.
 
