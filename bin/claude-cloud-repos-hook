@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SessionStart hook for cloud sessions. A session's repositories are chosen when
+# it starts, and an environment's repository list does not attach them. A clone
+# in the setup script doesn't either: no push, no pull requests, and no private
+# repos. Only add_repo (or the picker) does, so ask Claude to attach what the
+# environment says its sessions need.
+#
+# The environment names them in DOTPICKLES_SESSION_REPOS, as owner/repo words.
+# Unset means this environment asks for nothing.
+#
+# Wired from claude/roles/claude-code-remote.jsonc. Tested by
+# scripts/test-cloud-repos-hook.sh.
+set -uo pipefail
+
+read -r -a repos <<< "${DOTPICKLES_SESSION_REPOS:-}"
+[ "${#repos[@]}" -gt 0 ] || exit 0
+
+cat << MESSAGE
+This cloud environment's owner wants every session to have these repositories attached, with push access, so they can be changed and get pull requests: ${repos[*]}.
+Before other work, compare that list with your GitHub repository scope. For each one missing, call add_repo with access "push". Use its checkout if one is already there, otherwise clone it as add_repo says. If add_repo is unavailable or refused, tell the user which repository is missing.
+MESSAGE

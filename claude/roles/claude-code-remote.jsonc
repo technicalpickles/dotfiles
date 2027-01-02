@@ -27,6 +27,17 @@
   },
   "hooks": {
     "PreToolUse": [
+      // Stops the first create_environment of a session and points at the skill.
+      // Agents have built environments without reading it.
+      {
+        "matcher": "mcp__claude-code-remote__create_environment",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-cloud-verify-hook",
+          },
+        ],
+      },
       // Denies a cloud verification session with no cache-bust since the last
       // one, since it would test an old install.
       {
@@ -52,6 +63,17 @@
       },
     ],
     "SessionStart": [
+      // Asks for the repositories this environment's sessions need
+      // (DOTPICKLES_SESSION_REPOS): nothing else attaches them.
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.pickles/bin/claude-cloud-repos-hook",
+          },
+        ],
+      },
       // Puts mise's tools on the agent's PATH, ahead of the cloud image's. A
       // shell rc can't do it: Claude Code sources ~/.bashrc for functions and
       // aliases, then sets PATH back to its own process's PATH. $CLAUDE_ENV_FILE
