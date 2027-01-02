@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# SessionStart hook for cloud sessions. A session's repositories are chosen when
-# it starts, and an environment's repository list does not attach them. A clone
-# in the setup script doesn't either: no push, no pull requests, and no private
-# repos. Only add_repo (or the picker) does, so ask Claude to attach what the
-# environment says its sessions need.
+# SessionStart hook for cloud sessions. A session can start without some of the
+# repos its environment is for: create_session takes one source, and a session
+# started from the phone on 2027-01-02 had three of four. A clone in the setup
+# script doesn't fill the gap: no push, no pull requests, no private repos. So
+# ask Claude to attach what's missing.
 #
 # The environment names them in DOTPICKLES_SESSION_REPOS, as owner/repo words.
 # Unset means this environment asks for nothing.

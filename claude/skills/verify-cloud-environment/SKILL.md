@@ -8,7 +8,7 @@ description: Create, edit or verify any of my Claude Code cloud environments. Us
 ## Creating an environment
 
 - **Repositories.** The dotfiles base (`dotfiles` and both pickled plugin repos) plus the repos the environment is for, all with push access. Name them in `create_environment`'s `repositories`.
-- **Attaching them.** That list only helps later sessions find the environment. Set `DOTPICKLES_SESSION_REPOS` (owner/repo words) in the environment's variables; `bin/claude-cloud-repos-hook` has each session `add_repo` what it started without.
+- **Attaching them.** A session may start with fewer than that list (`create_session` takes one). Set `DOTPICKLES_SESSION_REPOS` (owner/repo words) in the environment's variables; `bin/claude-cloud-repos-hook` has each session `add_repo` what it started without.
 - **The setup script** installs files. Cloning there does not give a session a repo: no push, no private repos.
 - **Each repo's own setup** goes in its `.claude/cloud/`.
 
