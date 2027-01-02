@@ -43,4 +43,19 @@ expect deny "second launch on the same bust" "$verify"
 run PostToolUse create_session "$helper"
 expect pass "a helper session busted another environment" "$verify"
 
+out=$(run PreToolUse create_environment '{"name": "x"}' s3)
+if jq -e '.hookSpecificOutput.permissionDecision == "deny"' <<< "$out" > /dev/null 2>&1; then
+  echo "ok   deny  first create_environment"
+else
+  echo "FAIL deny  first create_environment -> $out"
+  fail=1
+fi
+out=$(run PreToolUse create_environment '{"name": "x"}' s3)
+if [ -z "$out" ]; then
+  echo "ok   pass  second create_environment"
+else
+  echo "FAIL pass  second create_environment -> $out"
+  fail=1
+fi
+
 exit "$fail"

@@ -1,9 +1,18 @@
 ---
 name: verify-cloud-environment
-description: Verify a Claude Code cloud environment (any of mine, not just Dotfiles) by starting a fresh child session on it and reading its checks. Use after changing a repo's .claude/cloud/ files, an environment's setup script or allowlist, before saying a cloud setup works, or when creating or editing a cloud environment.
+description: Create, edit or verify any of my Claude Code cloud environments. Use when asked for a new environment, when changing a setup script, allowlist, variables or a repo's .claude/cloud/ files, and before saying a cloud setup works.
 ---
 
-# Verify a cloud environment
+# Cloud environments
+
+## Creating an environment
+
+- **Repositories.** The dotfiles base (`dotfiles` and both pickled plugin repos) plus the repos the environment is for, all with push access. Name them in `create_environment`'s `repositories`.
+- **Attaching them.** That list only helps later sessions find the environment. Set `DOTPICKLES_SESSION_REPOS` (owner/repo words) in the environment's variables; `bin/claude-cloud-repos-hook` has each session `add_repo` what it started without.
+- **The setup script** installs files. Cloning there does not give a session a repo: no push, no private repos.
+- **Each repo's own setup** goes in its `.claude/cloud/`.
+
+## Verify
 
 Inputs: the environment id (`list_environments`), one source repo and revision (`create_session` takes one), and the checks to run. The environment's settings live in the account, not in git, so a change that passes CI can still fail in the cloud (ADR 0077). Only a fresh child session shows what a new session gets. A script run in your own session proves nothing about a fresh build.
 
@@ -27,6 +36,7 @@ A repo keeps its cloud setup in `.claude/cloud/`: `setup.sh` (what its checkout 
 - **Clean tree.** `git status --porcelain` empty before and after the other checks.
 - **Tools.** `mise ls --missing` empty.
 - **No refusals.** No `[agent-proxy]` or `setup:` lines in anything it ran.
+- **Repositories attached.** The child's GitHub scope lists every repo in `DOTPICKLES_SESSION_REPOS`. A checkout on disk doesn't count. Test the way it will be used: start from one repo and let the session attach the rest.
 - The base: `~/.claude/CLAUDE.md` and `~/.claude/rules` exist if the environment builds on dotfiles.
 
 Poll `get_session` until `status_bucket` leaves `working`, then `list_events` with `kinds: ["result"]`, `limit: 100`. Read the per-check evidence, not only the summary line. Save the full result, session id, environment id, revision and cache-bust line to a run file in the repo you are working in, gitignored.

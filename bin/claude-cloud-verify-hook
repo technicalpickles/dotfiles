@@ -11,6 +11,9 @@
 # The marker is our own file because the transcript is written in the
 # background, and can lack the call made just before this one.
 #
+#   PreToolUse   also denies a session's first create_environment, pointing at
+#                the verify-cloud-environment skill.
+#
 # A verification launch is one whose prompt runs check-fresh.sh, or opens like
 # verify-claude-code-remote's validation-prompt.md. A helper session told to
 # change another environment's cache-bust line counts as a bust.
@@ -22,7 +25,8 @@ set -uo pipefail
 read -r event session kind < <(jq -r '
   (.tool_input.prompt // "") as $prompt
   | [.hook_event_name, .session_id,
-     if .tool_name == "mcp__claude-code-remote__update_environment" then
+     if .tool_name == "mcp__claude-code-remote__create_environment" then "create"
+     elif .tool_name == "mcp__claude-code-remote__update_environment" then
        (if .tool_input.setup_script then "bust" else "other" end)
      elif $prompt | test("check-fresh\\.sh|validating a fresh") then "verify"
      elif $prompt | test("cache-bust") then "bust"
@@ -33,6 +37,13 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/claude-cloud-verify"
 marker="$state/$session"
 
 case "$event $kind" in
+  "PreToolUse create")
+    # Once per session: the second call goes through.
+    if [ ! -e "$marker.create" ]; then
+      mkdir -p "$state" && touch "$marker.create"
+      jq -cn '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Read the verify-cloud-environment skill first, its \"Creating an environment\" section: which repositories, how they get attached, and how to prove it. Then make this call again."}}'
+    fi
+    ;;
   "PostToolUse bust") mkdir -p "$state" && touch "$marker" ;;
   "PostToolUse verify") rm -f "$marker" ;;
   "PreToolUse verify")
