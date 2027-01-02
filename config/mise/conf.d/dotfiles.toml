@@ -58,3 +58,8 @@ python = "3.13"
 # shim: <name>" wherever the shims dir sorts ahead of ~/.cargo/bin on PATH.
 rust = "stable"
 uv = "0.11.3"
+
+[settings]
+# mise reads .ruby-version, .nvmrc, .python-version and friends only for the tools
+# listed here (ADR 0082).
+idiomatic_version_file_enable_tools = ["node", "python", "ruby"]

@@ -80,3 +80,4 @@
 - [79. cloud-environment-verification-is-a-user-level-skill](0079-cloud-environment-verification-is-a-user-level-skill.md)
 - [80. link-only-what-a-cloud-session-uses](0080-link-only-what-a-cloud-session-uses.md)
 - [81. pick-the-role-from-a-file-then-the-local-hostname](0081-pick-the-role-from-a-file-then-the-local-hostname.md)
+- [82. read-runtime-version-files-for-node-python-and-ruby](0082-read-runtime-version-files-for-node-python-and-ruby.md)
